@@ -2,6 +2,10 @@
 
 U1 Bridge versions started at 1.0.0 when the project moved to its own repository. Entries before that (5.x and earlier) are from the original project by VitasGuo and the fork it grew out of. Pitfall numbers (#…) refer to [traps.md](traps.md).
 
+## Unreleased
+
+- About and the README now say that U1 Bridge is built by Claude, Anthropic's AI model, under the maintainer's direction.
+
 ## 1.1.0
 
 **Fixed**
