@@ -7,8 +7,9 @@
     "start": "node server.js",
     "build": "node build.js",
     "test": "node --test \"test/*.test.js\"",
-    "lint": "eslint .",
-    "test:e2e": "node --test \"test/e2e/*.test.js\""
+    "lint": "cd .. && eslint .",
+    "test:e2e": "node --test \"test/e2e/*.test.js\"",
+    "test:browser": "node --test \"test/browser/*.test.js\""
   },
   "type": "commonjs",
   "dependencies": {
@@ -24,6 +25,7 @@
   "devDependencies": {
     "esbuild": "^0.28.0",
     "eslint": "^9.39.5",
-    "globals": "^17.15.0"
+    "globals": "^17.15.0",
+    "playwright-core": "^1.63.0"
   }
 }

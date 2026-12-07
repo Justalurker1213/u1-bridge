@@ -1,0 +1,67 @@
+"use strict";
+// Code inside page.evaluate() runs in the Device tab, where these exist:
+/* global document, switchTab, showPrinterConfig, closePrinterConfig */
+/**
+ * Browser tests of the Device tab (real Chrome, real Bridge, fake printer).
+ * Uses the installed Google Chrome (GitHub's runners have it); skipped where
+ * there is none. Run with `npm run test:browser`.
+ */
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const { startFakeMoonraker } = require("../e2e/fake-moonraker");
+const { startBridge, sampleGcode, slicerUpload } = require("../e2e/helpers");
+
+const CHROME = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium",
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"].find((p) => fs.existsSync(p));
+
+async function openDeviceTab(t) {
+  const { chromium } = require("playwright-core");
+  const printer = await startFakeMoonraker();
+  const bridge = await startBridge({ moonrakerPort: printer.port });
+  const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-proxy-server"] });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  page.on("dialog", (d) => { errors.push("unexpected dialog: " + d.message()); d.dismiss(); });
+  // No GitHub calls from tests
+  await page.route("**/api/bridge/check_update.js*", (r) => r.fulfill({ contentType: "application/javascript",
+    body: `${new URL(r.request().url()).searchParams.get("cb")}({"current":"1.0.0","latest":"1.0.0","newer":false,"canInstall":true,"local":true,"update":{"state":"idle"}});` }));
+  await page.goto(bridge.base + "/", { waitUntil: "domcontentloaded" });
+  t.after(async () => { await browser.close(); await bridge.stop(); await printer.close(); });
+  return { page, printer, bridge, errors };
+}
+
+test("every tab and dialog opens without script errors", { skip: !CHROME && "no Chrome installed" }, async (t) => {
+  const { page, errors } = await openDeviceTab(t);
+  await page.waitForFunction(() => document.getElementById("connStatus").textContent === "Online", null, { timeout: 15000 });
+  for (const tab of ["debug", "gcvt", "spools", "about", "device"]) {
+    await page.evaluate((x) => switchTab(x), tab);
+    await page.waitForTimeout(300);
+  }
+  await page.evaluate(() => showPrinterConfig());
+  await page.evaluate(() => closePrinterConfig());
+  assert.match(await page.textContent("#t0Val"), /°C/);
+  assert.deepStrictEqual(errors, []);
+});
+
+test("slicer upload → Confirm Print maps used filaments → print starts", { skip: !CHROME && "no Chrome installed" }, async (t) => {
+  const { page, printer, bridge, errors } = await openDeviceTab(t);
+  await page.waitForTimeout(1500);
+  await slicerUpload(bridge.base, "benchy.gcode", sampleGcode());
+  await page.waitForSelector(".modal-map-row", { timeout: 15000 });
+  const rows = await page.$$eval(".modal-map-row", (r) => r.map((e) => e.innerText.replace(/\s+/g, " ").trim()));
+  assert.strictEqual(rows.length, 2, "only the filaments the G-code prints with: " + rows.join(" | "));
+  assert.match(rows[0], /^#1 PLA → Toolhead 1: PLA \(Matte\)/);
+  assert.match(rows[1], /^#3 PETG → Toolhead 3: PETG \(HF\)/);
+  await page.click("button.modal-btn-print");
+  await page.waitForFunction(() => !document.querySelector(".modal-map-row") || /Print started/.test(document.body.innerText), null, { timeout: 15000 });
+  assert.ok(printer.calls.rpc.some((c) => c.method === "printer.print.start"), "print started");
+  assert.deepStrictEqual(printer.calls.scripts.filter((s) => /EXTRUDER/.test(s)), [
+    "SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=0 MAP_EXTRUDER=0",
+    "SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=2 MAP_EXTRUDER=2",
+    "SET_PRINT_USED_EXTRUDERS EXTRUDERS=0,2",
+  ]);
+  assert.deepStrictEqual(errors, []);
+});

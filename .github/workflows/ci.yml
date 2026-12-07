@@ -1,5 +1,6 @@
 # Runs on every pull request and push to main: lint, unit tests, end-to-end
-# tests against a fake printer, script syntax, and a release ZIP build.
+# tests against a fake printer, Device tab tests in Chrome, script syntax and
+# a release ZIP build.
 # The Windows job also parses every PowerShell script with Windows PowerShell
 # 5.1 (what the installers and the update helper run on).
 name: CI
@@ -30,6 +31,9 @@ jobs:
       - name: End-to-end tests
         working-directory: bridge-node
         run: npm run test:e2e
+      - name: Browser tests (Device tab in Chrome)
+        working-directory: bridge-node
+        run: npm run test:browser
       - name: Shell script syntax
         run: for f in *.sh bridge-node/*.sh scripts/*.sh; do bash -n "$f" || exit 1; done
       - name: Build release ZIP
