@@ -2,7 +2,7 @@
 
 U1 Bridge versions started at 1.0.0 when the project moved to its own repository. Entries before that (5.x and earlier) are from the original project by VitasGuo and the fork it grew out of. Pitfall numbers (#…) refer to [traps.md](traps.md).
 
-## 1.1.0 (unreleased)
+## 1.1.0
 
 **Fixed**
 - The Device tab now gets live updates from the printer. The Bridge forwarded the printer's messages to the browser as binary data the page couldn't read, so status only refreshed through the tab's 2-second polling; Fluidd (Console tab) uses the same connection (#171).
