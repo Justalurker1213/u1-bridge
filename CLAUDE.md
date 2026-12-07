@@ -4,6 +4,9 @@ Snapmaker U1 support for BambuStudio: profiles, a Node.js Bridge (`bridge-node/`
 
 ## Workflow
 - Work on a branch and open a pull request to `main`; never push to a branch whose PR is already merged.
+- Never merge pull requests or push to `main`: the maintainer merges. Say which merge method fits (squash for a single change; rebase for a series of distinct steps worth keeping apart).
+- End every commit message with the maintainer as co-author (before Claude's own attribution lines):
+  `Co-authored-by: Justalurker1213 <22498617+Justalurker1213@users.noreply.github.com>`
 - Before pushing, in `bridge-node/`: `npm run lint && npm test && npm run test:e2e && npm run test:browser`. CI runs the same plus a Windows PowerShell 5.1 parse.
 - For UI changes, check in Chrome against `node test/e2e/fake-moonraker.js` (see DEVELOPMENT.md) and look at the result.
 - Say plainly what wasn't tested: a real U1, BambuStudio's built-in browser, the Windows installer and UAC.
