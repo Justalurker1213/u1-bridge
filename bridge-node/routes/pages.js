@@ -85,6 +85,10 @@ router.get("/snapmaker.png", (req, res) => {
 });
 
 // WebUI panel assets
+// Device tab scripts and styles (bridge/web/js, bridge/web/css)
+router.use("/js", express.static(path.join(WEB_DIR, "js"), { index: false, dotfiles: "ignore", cacheControl: false, etag: false }));
+router.use("/css", express.static(path.join(WEB_DIR, "css"), { index: false, dotfiles: "ignore", cacheControl: false, etag: false }));
+
 for (const asset of ["gcvt.js", "gcvt.css", "device_extras.js"]) {
   router.get(`/${asset}`, (req, res) => {
     const p = path.join(WEB_DIR, asset);
