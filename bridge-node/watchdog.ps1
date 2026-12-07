@@ -1,4 +1,4 @@
-# Bridge Watchdog — auto-restart bridge if it crashes
+# Bridge Watchdog - auto-restart bridge if it crashes
 # Called by Windows Task Scheduler every 2 minutes
 # This script lives in the installed bridge folder, wherever BambuStudio is installed.
 $bridgeDir = $PSScriptRoot
