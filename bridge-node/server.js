@@ -9,9 +9,8 @@ const { pipeline } = require("stream");
 const { WebSocketServer, WebSocket } = require("ws");
 const fetch = require("node-fetch");
 const compression = require("compression");
-const { showPrintDialog, cancelActiveDialog } = require("./dialog");
 const { isLocalRequest } = require("./netUtils");
-const { requestGuard, wsVerifyClient, isSafeGcodeFilename, parseExtruderMapTable, isSafeJsonpCallback, isValidPrinterHost, normalizeUpstreamUrl, escapeHtml } = require("./security");
+const { requestGuard, wsVerifyClient, parseExtruderMapTable, isSafeJsonpCallback, isValidPrinterHost, normalizeUpstreamUrl, escapeHtml } = require("./security");
 const spoolman = require("./spoolman");
 const plate = require("./plate");
 const filamentTemps = require("./filament_temps");
@@ -349,23 +348,6 @@ async function sendGcode(script, timeoutMs = 30000) {
   return callMoonrakerJsonRpc("printer.gcode.script", { script }, timeoutMs);
 }
 
-const PRINT_OPTION_KEYS = ["auto_bed_leveling", "flow_calibrate", "time_lapse_camera"];
-const truthy = (v) => v === true || ["true", "1", "yes"].includes(String(v).toLowerCase());
-
-/**
- * SDCARD_PRINT_FILE_WITH_PARAMETERS command for the native-dialog / POST paths.
- * Only known option keys are accepted and the filename is validated, so request
- * data can never inject extra G-code.
- */
-function buildSdcardPrintScript(filename, options = {}) {
-  if (!isSafeGcodeFilename(filename)) throw new Error(`unsafe filename: ${JSON.stringify(filename)}`);
-  let script = `SDCARD_PRINT_FILE_WITH_PARAMETERS FILENAME="${filename}"`;
-  for (const k of PRINT_OPTION_KEYS) {
-    if (options[k] !== undefined) script += ` ${k.toUpperCase()}=${truthy(options[k]) ? "1" : "0"}`;
-  }
-  return script;
-}
-
 /** Klipper errors arrive as '{"coded": "...", "msg": "..."}' strings; show the msg. */
 function klipperMsg(e) {
   const raw = (e && e.message) || String(e);
@@ -592,27 +574,6 @@ async function rewritePrintGcode(printerPath, { plateId = "", mapTable = [], use
     }
   }
   if (text !== original) await uploadGcodeToPrinter(printerPath, Buffer.from(text, "utf-8"), report("upload"));
-}
-
-/**
- * Re-target a G-code file on the printer to another build plate (see plate.js),
- * then remember the choice as the default for next time.
- */
-async function retargetPlate(printerPath, plateId, onProgress) {
-  if (!plateId) return;
-  // onProgress(phase, done, total): phase "read" (download), "apply", "upload"
-  const report = (phase) => (onProgress ? (done, total) => onProgress(phase, done, total) : undefined);
-  const buf = await getPrinterGcode(printerPath, report("read"));
-  if (onProgress) onProgress("apply", 0, 0);
-  const result = plate.applyPlate(buf.toString("utf-8"), plateId);
-  if (result.changed) {
-    await uploadGcodeToPrinter(printerPath, Buffer.from(result.content, "utf-8"), report("upload"));
-    log("INFO", `Build plate: ${printerPath} re-targeted ${result.from} -> ${result.to}`);
-  }
-  if (printerConfig.plateType !== plateId) {
-    printerConfig.plateType = plateId;
-    saveConfig();
-  }
 }
 
 let rpcSeq = 0;
@@ -1020,35 +981,6 @@ app.get("/api/bridge/debug/export", (req, res) => {
   res.send(content);
 });
 
-app.post("/api/bridge/confirm_print", async (req, res) => {
-  if (!pendingPrintFile) return res.status(400).json({ error: "no_pending_print" });
-
-  const options = req.body || {};
-  const filename = pendingPrintFile;
-  pendingPrintFile = "";
-  // Consumed via WebUI — close any lingering native desktop dialog
-  cancelActiveDialog();
-
-  try {
-    if (options.plate_type) await retargetPlate(filename, String(options.plate_type));
-    const script = buildSdcardPrintScript(filename, options);
-    log("INFO", `Confirm print: ${script}`);
-    await sendGcode(script);
-    log("INFO", `Print started: ${filename}`);
-    spoolTracker.beginJob(filename, [], "bridge");
-    res.json({ started: true, filename });
-  } catch (e) {
-    log("ERROR", `Confirm print error: ${e.message}`);
-    res.status(502).json({ error: e.message });
-  }
-});
-
-app.post("/api/bridge/cancel_pending", (req, res) => {
-  pendingPrintFile = "";
-  cancelActiveDialog();
-  res.json({ cancelled: true });
-});
-
 app.get("/api/bridge/pending_print.js", (req, res) => {
   const cb = req.query.cb || "callback";
   res.type("application/javascript");
@@ -1064,8 +996,6 @@ app.get("/api/bridge/confirm_print.js", async (req, res) => {
   }
   const filename = pendingPrintFile;
   pendingPrintFile = "";
-  // Consumed via WebUI — close any lingering native desktop dialog
-  cancelActiveDialog();
   res.type("application/javascript");
   try {
     const result = await startPrintWithOptions(filename, req.query, "confirm_print");
@@ -1096,7 +1026,6 @@ app.get("/api/bridge/start_print.js", async (req, res) => {
 app.get("/api/bridge/cancel_pending.js", (req, res) => {
   const cb = req.query.cb || "callback";
   pendingPrintFile = "";
-  cancelActiveDialog();
   res.type("application/javascript");
   res.send(`${cb}(${JSON.stringify({ cancelled: true })});`);
 });
@@ -1544,48 +1473,12 @@ async function handleUploadWithConfirm(req, res) {
         pendingPrintFile = uploadedPath;
         notifyWebui("pending_print", { filename: uploadedPath });
 
-        if (isLocalRequest(req)) {
-          // Local request: confirmation pops the native desktop dialog (existing behavior)
-          log("INFO", `Showing native dialog for: ${uploadedPath}`);
-          try {
-            let plateInfo = null;
-            if (isGcode) {
-              try {
-                const opts = plate.plateOptions(fileContent.toString("utf-8"));
-                plateInfo = { plates: opts.plates.filter((p) => p.available), default: defaultPlateFor(opts) };
-              } catch (_) {}
-            }
-            const dialogResult = await showPrintDialog(uploadedPath, getBaseUrl(), printerConfig.apikey, plateInfo);
-            pendingPrintFile = "";
-
-            if (dialogResult) {
-              try {
-                if (dialogResult.plate_type) await retargetPlate(uploadedPath, dialogResult.plate_type);
-                const script = buildSdcardPrintScript(uploadedPath, dialogResult);
-                log("INFO", `Dialog confirmed, sending: ${script}`);
-                await sendGcode(script);
-                log("INFO", `Print started after dialog: ${uploadedPath}`);
-                spoolTracker.beginJob(uploadedPath, [], "bridge");
-              } catch (e) {
-                log("ERROR", `Failed to start print after dialog: ${e.message}`);
-              }
-            } else {
-              log("INFO", `Dialog cancelled for: ${uploadedPath}`);
-            }
-          } catch (e) {
-            log("ERROR", `Dialog error: ${e.message}`);
-            pendingPrintFile = "";
-          }
-        } else {
-          // Remote request: the home machine stays a pure data bridge — no
-          // desktop popup. The pending print is announced to WebUI clients
-          // (the remote BambuStudio Device tab / browser) via WebSocket, and
-          // the requester confirms there with the same filament-mapping flow.
-          // Requests proxied by `tailscale serve` arrive from loopback with
-          // X-Forwarded-For set to the real client (v5.44.1, traps.md #155).
-          const xffClient = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
-          log("INFO", `Remote upload from ${xffClient || req.socket.remoteAddress}: pending print ${uploadedPath}, awaiting remote confirmation via WebUI`);
-        }
+        // Confirmation happens in the Device tab's Confirm Print dialog (this
+        // computer's or a remote one's): the pending print is announced to every
+        // WebUI client and the first to confirm starts it. Requests proxied by
+        // `tailscale serve` carry X-Forwarded-For with the real client (traps.md #155).
+        const xff = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+        log("INFO", `Pending print ${uploadedPath} from ${isLocalRequest(req) ? "this computer" : xff || req.socket.remoteAddress}, awaiting confirmation in the Device tab`);
       }
 
       return res.status(uploadResp.status).json({

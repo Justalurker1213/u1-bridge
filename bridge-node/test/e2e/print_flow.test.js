@@ -19,11 +19,11 @@ async function setup(opts) {
   return { printer, bridge, done: async () => { await bridge.stop(); await printer.close(); } };
 }
 
-test("slicer upload → Confirm Print with filament mapping → print starts", async (t) => {
+test("slicer upload on this computer → Confirm Print with filament mapping → print starts", async (t) => {
   const { printer, bridge, done } = await setup();
   t.after(done);
 
-  const up = await slicerUpload(bridge.base, "benchy.gcode", sampleGcode(), REMOTE);
+  const up = await slicerUpload(bridge.base, "benchy.gcode", sampleGcode());
   assert.strictEqual(up.status, 201, JSON.stringify(up.body));
   assert.deepStrictEqual(printer.calls.uploads, ["benchy.gcode"]);
 
@@ -52,7 +52,7 @@ test("slicer upload → Confirm Print with filament mapping → print starts", a
 test("a rejected or ignored filament map stops the print", async (t) => {
   for (const opts of [{ rejectMap: true }, { ignoreMap: true }]) {
     const { printer, bridge, done } = await setup(opts);
-    await slicerUpload(bridge.base, "cube.gcode", sampleGcode(), REMOTE);
+    await slicerUpload(bridge.base, "cube.gcode", sampleGcode());
     const map = encodeURIComponent(JSON.stringify([[0, 3]]));
     const r = await jsonp(bridge.base, `/api/bridge/confirm_print.js?extruder_map_table=${map}`);
     await done();
