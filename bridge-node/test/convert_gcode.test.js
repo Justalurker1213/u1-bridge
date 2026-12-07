@@ -9,7 +9,6 @@ const { convertGcodeContent } = require("../gcode_convert");
 // Minimal BambuStudio G-code fixture for conversion tests
 function makeBambuGcode(opts = {}) {
   const {
-    hotendTemp = 220,
     bedTemp = 60,
     firstTool = 0,
     layers = 2,
@@ -77,7 +76,7 @@ describe("convertGcodeContent — format detection", () => {
 describe("convertGcodeContent — successful conversion", () => {
   it("converts valid BambuStudio G-code and replaces ; FEATURE: with ;TYPE:", () => {
     const content = makeBambuGcode();
-    const { content: result, info } = convertGcodeContent(content);
+    const { content: result } = convertGcodeContent(content);
 
     // Critical: ; FEATURE: must be replaced with ;TYPE:
     assert.ok(!result.includes("; FEATURE:"), "; FEATURE: must be replaced");

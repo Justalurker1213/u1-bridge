@@ -1,0 +1,68 @@
+# Runs on every pull request and push to main: lint, unit tests, end-to-end
+# tests against a fake printer, script syntax, and a release ZIP build.
+# The Windows job also parses every PowerShell script with Windows PowerShell
+# 5.1 (what the installers and the update helper run on).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: bridge-node
+        run: npm install --no-audit --no-fund
+      - name: Lint
+        working-directory: bridge-node
+        run: npm run lint
+      - name: Unit tests
+        working-directory: bridge-node
+        run: npm test
+      - name: End-to-end tests
+        working-directory: bridge-node
+        run: npm run test:e2e
+      - name: Shell script syntax
+        run: for f in *.sh bridge-node/*.sh scripts/*.sh; do bash -n "$f" || exit 1; done
+      - name: Build release ZIP
+        run: ./scripts/make-release.sh
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: PowerShell 5.1 syntax and ASCII check
+        shell: powershell
+        run: |
+          $failed = $false
+          Get-ChildItem -Recurse -Include *.ps1, *.psm1 -Exclude node_modules | ForEach-Object {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors) | Out-Null
+            foreach ($e in $errors) { Write-Host "::error file=$($_.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
+          }
+          # Scripts run by Windows PowerShell 5.1 without a BOM must stay ASCII
+          foreach ($f in @("bridge-node\update-helper.ps1", "bridge-node\watchdog.ps1")) {
+            $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $f))
+            if ($bytes | Where-Object { $_ -gt 127 }) { Write-Host "::error file=$f::non-ASCII characters"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      - name: Install
+        working-directory: bridge-node
+        run: npm install --no-audit --no-fund
+      - name: Unit tests
+        working-directory: bridge-node
+        run: npm test
+      - name: End-to-end tests
+        working-directory: bridge-node
+        run: npm run test:e2e

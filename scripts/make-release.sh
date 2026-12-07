@@ -25,7 +25,7 @@ for item in "${ITEMS[@]}"; do
   cp -R "$item" "$STAGE/"
 done
 # Never ship dependencies, build output or local test files
-rm -rf "$STAGE/bridge-node/node_modules" "$STAGE/bridge-node/dist" "$STAGE/bridge-node/test" \
+rm -rf "$STAGE/bridge-node/node_modules" "$STAGE/bridge-node/dist" "$STAGE/bridge-node/test" "$STAGE/bridge-node/eslint.config.js" \
        "$STAGE/bridge-node/package-lock.json" "$STAGE/bridge/web/dist"
 chmod +x "$STAGE"/*.sh "$STAGE/bridge-node/start-bridge.sh"
 

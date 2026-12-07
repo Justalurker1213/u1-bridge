@@ -52,7 +52,7 @@ function listU1FilamentPresets(extraDirs = []) {
   const names = new Set();
   for (const f of candidates) {
     try {
-      const j = JSON.parse(fs.readFileSync(f, "utf-8").replace(/^﻿/, ""));
+      const j = JSON.parse(fs.readFileSync(f, "utf-8").replace(/^\uFEFF/, ""));
       for (const e of j.filament_list || []) {
         if (e.name && /@U1$/.test(e.name) && !/^fdm_/.test(e.name)) names.add(e.name);
       }
@@ -135,7 +135,7 @@ function md5Line(text) {
 
 /** Apply a plan to one BambuStudio.conf. Loaded toolheads overwrite slots 1-4; empty ones keep their slot. */
 function applyPlanToConf(confPath, plan) {
-  const raw = fs.readFileSync(confPath, "utf-8").replace(/^﻿/, "");
+  const raw = fs.readFileSync(confPath, "utf-8").replace(/^\uFEFF/, "");
   const { json, hadChecksum } = splitConf(raw);
   const j = JSON.parse(json);
 
