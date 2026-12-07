@@ -92,3 +92,21 @@ test("the Device tab is served and the printer is reachable through the Bridge",
   const upd = await jsonp(bridge.base, "/api/bridge/update_status.js");
   assert.strictEqual(upd.update.state, "idle");
 });
+
+test("the Device tab WebSocket passes printer messages through as text", async (t) => {
+  const { WebSocket } = require("ws");
+  const { bridge, done } = await setup();
+  t.after(done);
+  const ws = new WebSocket(bridge.base.replace("http", "ws") + "/websocket");
+  const reply = await new Promise((resolve, reject) => {
+    ws.on("open", () => ws.send(JSON.stringify({ jsonrpc: "2.0", method: "printer.objects.subscribe", params: { objects: { print_stats: null } }, id: 7 })));
+    ws.on("message", (data, isBinary) => resolve({ data: data.toString(), isBinary }));
+    ws.on("error", reject);
+    setTimeout(() => reject(new Error("no reply")), 5000);
+  });
+  ws.close();
+  assert.strictEqual(reply.isBinary, false, "browsers get binary frames as Blobs, which JSON.parse can't read");
+  const msg = JSON.parse(reply.data);
+  assert.strictEqual(msg.id, 7);
+  assert.strictEqual(msg.result.status.print_stats.state, "standby");
+});

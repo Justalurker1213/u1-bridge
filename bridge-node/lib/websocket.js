@@ -47,15 +47,18 @@ function handleWsConnection(ws) {
   moonrakerWs.on("close", stopPing);
   moonrakerWs.on("error", stopPing);
 
-  ws.on("message", (data) => {
+  // ws v8 hands every message over as a Buffer; send it on with its original
+  // frame type, or text from Moonraker reaches the browser as a binary Blob
+  // that the Device tab and Fluidd can't JSON.parse (traps.md #171).
+  ws.on("message", (data, isBinary) => {
     try {
       const msg = JSON.parse(data.toString());
       log("DEBUG", `WS client→Moonraker: ${msg.method || msg.id || "unknown"}`);
     } catch (_) {}
     if (moonrakerWs.readyState === WebSocket.OPEN) {
-      moonrakerWs.send(data);
+      moonrakerWs.send(data, { binary: isBinary });
     } else if (moonrakerWs.readyState === WebSocket.CONNECTING) {
-      pendingMsgs.push(data);
+      pendingMsgs.push({ data, isBinary });
       log("DEBUG", `WS queued pending msg (queue=${pendingMsgs.length})`);
     } else {
       log("WARN", `WS client msg dropped: Moonraker state=${moonrakerWs.readyState}`);
@@ -64,20 +67,20 @@ function handleWsConnection(ws) {
 
   moonrakerWs.on("open", () => {
     log("INFO", `WS Moonraker connected, flushing ${pendingMsgs.length} pending msgs`);
-    for (const msg of pendingMsgs) {
-      if (moonrakerWs.readyState === WebSocket.OPEN) moonrakerWs.send(msg);
+    for (const m of pendingMsgs) {
+      if (moonrakerWs.readyState === WebSocket.OPEN) moonrakerWs.send(m.data, { binary: m.isBinary });
     }
     pendingMsgs.length = 0;
   });
 
-  moonrakerWs.on("message", (data) => {
+  moonrakerWs.on("message", (data, isBinary) => {
     try {
       const msg = JSON.parse(data.toString());
       if (msg.result) log("DEBUG", `WS Moonraker→client: result id=${msg.id}`);
       else if (msg.error) log("WARN", `WS Moonraker→client: error id=${msg.id} ${msg.error.message || ""}`);
       else if (msg.method) log("DEBUG", `WS Moonraker→client: notify ${msg.method}`);
     } catch (_) {}
-    if (ws.readyState === WebSocket.OPEN) ws.send(data);
+    if (ws.readyState === WebSocket.OPEN) ws.send(data, { binary: isBinary });
   });
 
   moonrakerWs.on("close", (code, reason) => {
