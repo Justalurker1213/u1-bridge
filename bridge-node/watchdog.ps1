@@ -29,7 +29,7 @@ if (-not $listening) {
     if (Test-Path $vbsPath) {
         Start-Process "wscript.exe" -ArgumentList "`"$vbsPath`""
     } elseif (Test-Path $serverJs) {
-        # Windows PowerShell 5.1 (what the scheduled task runs) has no ?. operator —
+        # Windows PowerShell 5.1 (what the scheduled task runs) has no ?. operator -
         # using it made the whole script fail to parse, so the watchdog never ran.
         $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
         if ($nodeCmd) {
