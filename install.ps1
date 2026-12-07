@@ -4,7 +4,8 @@ param(
     [switch]$Unattended,              # no prompts (used by the GUI)
     [string]$BambuDir = "",           # skip detection
     [ValidateSet("ask", "yes", "no")][string]$AutoStart = "ask",
-    [switch]$AllowNodeDownload        # unattended: download Node.js LTS if missing
+    [switch]$AllowNodeDownload,       # unattended: download Node.js LTS if missing
+    [switch]$Reinstall                # reinstall.bat: keep Bridge settings, skip setup questions
 )
 
 Import-Module "$PSScriptRoot\install-common.psm1"
@@ -147,6 +148,8 @@ if (-not (Test-Path $bridgeSrc)) {
         Write-Host "  [8/10] Setting up the Bridge..." -ForegroundColor White
         if ($Unattended) {
             Write-Host "  Settings are chosen in the installer window." -ForegroundColor DarkGray
+        } elseif ($Reinstall) {
+            Write-Host "  Reinstall: keeping your Bridge settings (run configure.bat to change them)." -ForegroundColor DarkGray
         } elseif ($npmOk) {
             & $nodePath "$bridgeDst\setup-wizard.js"
             if ($LASTEXITCODE -ne 0) {
@@ -156,7 +159,11 @@ if (-not (Test-Path $bridgeSrc)) {
             Write-Host "  Skipped (npm dependencies missing). Run configure.bat after fixing npm." -ForegroundColor Yellow
         }
         Write-Host ""
-        if ($AutoStart -eq "ask") {
+        if ($AutoStart -eq "ask" -and $Reinstall) {
+            # Keep the current choice: auto-start is on when the startup shortcut exists
+            $startupLnk = Join-Path ([System.Environment]::GetFolderPath('Startup')) "BambuStudio Bridge.lnk"
+            $script:bridgeAutoStart = Test-Path $startupLnk
+        } elseif ($AutoStart -eq "ask") {
             $answer = Read-Host "  Start the Bridge automatically when you log in to Windows? (Y/n)"
             $script:bridgeAutoStart = ($answer -eq "" -or $answer -eq "Y" -or $answer -eq "y")
         } else {

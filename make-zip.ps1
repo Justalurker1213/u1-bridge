@@ -14,7 +14,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $topItems = @(
     "install.bat", "install-console.bat", "install-gui.ps1", "install.ps1", "install-common.psm1",
     "configure.bat", "configure.ps1", "configure.sh",
-    "reinstall.bat", "reinstall.ps1", "uninstall.bat", "uninstall.ps1",
+    "reinstall.bat", "uninstall.bat", "uninstall.ps1",
     "install.sh", "reinstall.sh", "uninstall.sh",
     "Snapmaker.json", "Snapmaker",
     "bridge", "bridge-node",

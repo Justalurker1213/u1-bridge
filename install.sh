@@ -5,6 +5,15 @@ set -e
 VERSION="1.0.0"
 BRIDGE_PORT=13628
 
+# --reinstall (reinstall.sh): keep the Bridge settings and skip the setup questions
+REINSTALL=0
+for arg in "$@"; do
+    case "$arg" in
+        --reinstall) REINSTALL=1 ;;
+        *) echo "Unknown option: $arg (supported: --reinstall)"; exit 1 ;;
+    esac
+done
+
 # Colors
 red()    { echo -e "\033[31m$*\033[0m"; }
 green()  { echo -e "\033[32m$*\033[0m"; }
@@ -47,7 +56,8 @@ fi
 echo ""
 
 # ─── Check BambuStudio not running ───
-if pgrep -f -i "[Bb]ambu" &>/dev/null; then
+# Match BambuStudio itself, not any command line that merely contains "bambu"
+if pgrep -i -f "bambu-studio|BambuStudio.*AppImage|/BambuStudio( |$)" &>/dev/null; then
     red "  [!] BambuStudio is running. Please close it first."
     exit 1
 fi
@@ -493,7 +503,9 @@ else
     # ─── [8/10] Guided setup: printer connection, Spoolman, remote access ───
     echo ""
     white "  [8/10] Setting up the Bridge..."
-    if { : < /dev/tty; } 2>/dev/null; then   # a real terminal is available
+    if [ "$REINSTALL" = 1 ]; then
+        dark "  Reinstall: keeping your Bridge settings (run ./configure.sh to change them)."
+    elif { : < /dev/tty; } 2>/dev/null; then   # a real terminal is available
         node "$BRIDGE_INSTALL_DIR/setup-wizard.js" --config-dir "$BRIDGE_CONFIG_DIR" < /dev/tty \
             || yellow "  [!] Setup did not finish - run ./configure.sh any time to try again."
     else
