@@ -8,7 +8,7 @@ Enables BambuStudio to slice for and print on the Snapmaker U1 with a **native-l
 
 ---
 
-This project was developed with Solo by ByteDance, in cooperation with Zhipu AI's GLM-5.1 & GLM-5.2 models.
+This project is based on the plugin originally developed with Solo by ByteDance, in cooperation with Zhipu AI's GLM-5.1 & GLM-5.2 models.
 
 ---
 
