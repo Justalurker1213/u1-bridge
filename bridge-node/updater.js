@@ -27,7 +27,7 @@ const path = require("path");
 const zlib = require("zlib");
 const crypto = require("crypto");
 
-const REPO = "Justalurker1213/U1-Bridge";
+const REPO = "Justalurker1213/u1-bridge";
 const ASSET_RE = /^u1-bridge-v(\d+\.\d+\.\d+)\.zip$/;
 const CHECK_CACHE_MS = 30 * 60 * 1000;
 const FORCE_MIN_MS = 10 * 1000;

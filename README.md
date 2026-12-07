@@ -14,7 +14,7 @@ This project was developed with Solo by ByteDance, in cooperation with Zhipu AI'
 
 ## Download
 
-Get the latest **`u1-bridge-v….zip`** from the [Releases page](https://github.com/Justalurker1213/U1-Bridge/releases/latest), unzip it, then:
+Get the latest **`u1-bridge-v….zip`** from the [Releases page](https://github.com/Justalurker1213/u1-bridge/releases/latest), unzip it, then:
 
 - **Windows:** close BambuStudio and double-click `install.bat`.
 - **Linux:** close BambuStudio and run `./install.sh`.
