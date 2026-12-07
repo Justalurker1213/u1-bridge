@@ -1,6 +1,7 @@
 # BambuStudio Third-Party Printer Compatibility Pitfalls Log
 
-> Numbered entries, three-part format: Symptom → Root Cause → Solution. Separated by `---`.
+> Numbered entries, three-part format: Symptom → Root Cause → Solution. Separated by `---`. New entries go at the end.
+> Read this when a change touches something an entry covers; for how the code fits together today, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Entries before #165 come from the original project and mention files and features that have since changed (for example the native print pop-up and `server.js` before it was split).
 > Status: ✅ Resolved / ⚠️ Partially resolved / ❌ Unresolved
 
 ---

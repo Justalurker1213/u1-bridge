@@ -707,7 +707,7 @@ else
     white "  Next steps:"
     white "    1. Start BambuStudio"
     dark "    2. Add Printer -> Snapmaker -> Snapmaker U1"
-    dark "    3. Slice and click Print -> native dialog will appear"
+    dark "    3. Slice and click Print -> Confirm Print opens in the Device tab"
     echo ""
 fi
 echo ""
