@@ -1,4 +1,4 @@
-# install-common.psm1 - Shared functions for install.ps1 / reinstall.ps1 / uninstall.ps1
+# install-common.psm1 - Shared functions for install.ps1 (also used by reinstall.bat via -Reinstall), configure.ps1 and uninstall.ps1
 # U1 Bridge v1.0.0
 #
 # Convention: functions that originally did `exit 1` now `throw` after printing the

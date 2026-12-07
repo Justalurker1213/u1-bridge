@@ -18,7 +18,7 @@ $topItems = @(
     "install.sh", "reinstall.sh", "uninstall.sh",
     "Snapmaker.json", "Snapmaker",
     "bridge", "bridge-node",
-    "README.md", "traps.md", "LICENSE"
+    "README.md", "CHANGELOG.md", "traps.md", "LICENSE"
 )
 # never shipped
 $skipNames = @("node_modules", "dist", "test", ".git", "package-lock.json")

@@ -16,7 +16,7 @@ ITEMS=(
   reinstall.bat uninstall.bat uninstall.ps1
   install.sh reinstall.sh uninstall.sh
   Snapmaker.json Snapmaker bridge bridge-node
-  README.md traps.md LICENSE
+  README.md CHANGELOG.md traps.md LICENSE
 )
 
 mkdir -p "$STAGE" dist

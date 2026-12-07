@@ -249,7 +249,7 @@ Write-Host ""
 Write-Host "  Next steps:" -ForegroundColor White
 Write-Host "    1. Start BambuStudio" -ForegroundColor White
 Write-Host "    2. Add Printer -> Snapmaker -> Snapmaker U1" -ForegroundColor DarkGray
-Write-Host "    3. Slice and click Print -> native dialog will appear" -ForegroundColor DarkGray
+Write-Host "    3. Slice and click Print -> Confirm Print opens in the Device tab" -ForegroundColor DarkGray
 Write-Host ""
 Write-Host "  Change settings later: run configure.bat, or open http://127.0.0.1:13628" -ForegroundColor DarkGray
 Write-Host "  (gear icon for the printer connection, Spools for Spoolman)." -ForegroundColor DarkGray
