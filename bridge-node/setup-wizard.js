@@ -96,7 +96,7 @@ async function getJson(url, headers = {}, timeoutMs = 5000) {
 // ─── Config I/O ───
 function loadConfig() {
   try {
-    if (fs.existsSync(CONFIG_FILE)) return JSON.parse(fs.readFileSync(CONFIG_FILE, "utf-8").replace(/^﻿/, ""));
+    if (fs.existsSync(CONFIG_FILE)) return JSON.parse(fs.readFileSync(CONFIG_FILE, "utf-8").replace(/^\uFEFF/, ""));
   } catch (e) {
     console.log(yellow(`  [!] Could not read ${CONFIG_FILE}: ${e.message} — starting fresh.`));
   }

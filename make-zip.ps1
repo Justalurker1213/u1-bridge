@@ -21,7 +21,7 @@ $topItems = @(
     "README.md", "traps.md", "LICENSE"
 )
 # never shipped
-$skipNames = @("node_modules", "dist", "test", ".git", "package-lock.json")
+$skipNames = @("node_modules", "dist", "test", ".git", "package-lock.json", "eslint.config.js")
 
 $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
 try {

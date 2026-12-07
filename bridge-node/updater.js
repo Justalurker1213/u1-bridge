@@ -344,7 +344,7 @@ class Updater {
 
   _readStatusFile() {
     try {
-      return JSON.parse(fs.readFileSync(this.statusFile, "utf8").replace(/^﻿/, ""));
+      return JSON.parse(fs.readFileSync(this.statusFile, "utf8").replace(/^\uFEFF/, ""));
     } catch (_) {
       return null;
     }
