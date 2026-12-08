@@ -13,18 +13,12 @@ const gcodeConvert = require("./gcode_convert");
 const { BRIDGE_VERSION, DEFAULT_PORT, APPDATA_DIR, CONFIG_FILE, WEB_DIR } = require("./lib/paths");
 const { log, closeLog } = require("./lib/log");
 const { printerConfig, loadConfig, saveConfig, hasUpstreamTarget } = require("./lib/config");
+const { closeRpcSocket } = require("./lib/printer");
 const { spoolTracker } = require("./lib/spool_tracker");
-const { attachWebSocket } = require("./lib/websocket");
+const { attachWebSocket, closeAllClientSockets } = require("./lib/websocket");
 const updateRoutes = require("./routes/update");
 
 process.on("exit", () => closeLog());
-// Prevent bridge crash from unhandled errors — log and keep running
-process.on("uncaughtException", (err) => {
-  log("ERROR", `Uncaught exception (bridge staying alive): ${err.message}\n${err.stack}`);
-});
-process.on("unhandledRejection", (reason) => {
-  log("ERROR", `Unhandled rejection (bridge staying alive): ${reason}`);
-});
 
 const app = express();
 app.set("etag", false);
@@ -39,10 +33,8 @@ app.use((req, res, next) => {
   }
   next();
 });
-// v5.47.0: gzip responses ≥1KB for clients that send accept-encoding (the
-// upstream Bridge's node-fetch always does). Cuts cross-Tailscale transfer
-// of file listings / G-code text by ~70-80%. Already-compressed payloads
-// (JPEG snapshots, zips) are skipped by the content-type filter. JSONP
+// Gzip responses >=1KB for clients that send accept-encoding. Already-compressed
+// payloads (JPEG snapshots, zips) are skipped by the content-type filter. JSONP
 // requests (cb= param, loaded via <script> tag) are excluded — some legacy
 // WebViews don't gunzip script responses.
 app.use(compression({
@@ -128,7 +120,42 @@ async function autoDetectPrinter() {
 }
 
 const server = http.createServer(app);
-attachWebSocket(server);
+const wss = attachWebSocket(server);
+
+let shuttingDown = false;
+function shutdown(signal, exitCode = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  log("INFO", `Bridge shutting down (${signal})`);
+  try { spoolTracker.stop(); } catch (_) {}
+  try { closeRpcSocket("Bridge shutting down"); } catch (_) {}
+  try { closeAllClientSockets(1001, "bridge_shutdown"); } catch (_) {}
+  try { wss.close(); } catch (_) {}
+  try {
+    server.close(() => {
+      closeLog();
+      process.exit(exitCode);
+    });
+  } catch (_) {
+    closeLog();
+    process.exit(exitCode);
+  }
+  setTimeout(() => {
+    closeLog();
+    process.exit(exitCode);
+  }, 3000).unref();
+}
+
+process.on("SIGINT", () => shutdown("SIGINT", 0));
+process.on("SIGTERM", () => shutdown("SIGTERM", 0));
+process.on("uncaughtException", (err) => {
+  log("ERROR", `Uncaught exception (exiting for clean restart): ${err.message}\n${err.stack}`);
+  shutdown("uncaughtException", 1);
+});
+process.on("unhandledRejection", (reason) => {
+  log("ERROR", `Unhandled rejection: ${reason instanceof Error ? `${reason.message}\n${reason.stack}` : String(reason)}`);
+});
+
 server.listen(DEFAULT_PORT, "127.0.0.1", async () => {
   log("INFO", `Server listening on http://127.0.0.1:${DEFAULT_PORT}`);
   await autoDetectPrinter();

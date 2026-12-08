@@ -2,13 +2,11 @@
 /** Convert tab: BambuStudio G-code to OrcaSlicer layout (gcode_convert.js). */
 const express = require("express");
 const fs = require("fs");
-const fetch = require("node-fetch");
 const gcodeConvert = require("../gcode_convert");
 const { log } = require("../lib/log");
 const { getBaseUrl, hasUpstreamTarget, moonrakerHeaders } = require("../lib/config");
-const { agentFor } = require("../lib/printer");
 const { openPathExternally } = require("../lib/system");
-const { errMsg, sendJsonp, requireLocal } = require("../lib/http");
+const { errMsg, sendJsonp, requireLocal, buildMultipartUpload } = require("../lib/http");
 
 const router = express.Router();
 
@@ -82,16 +80,14 @@ router.get("/api/gcode/upload_to_printer.js", async (req, res) => {
     const gcodeName = req.query.gcode_name;
     const gcodePath = gcodeConvert.getGcodePath(gcodeName);
     if (!gcodePath) throw new Error("G-code not found: " + gcodeName);
-    const FD = require("form-data");
-    const formData = new FD();
-    formData.append("file", fs.readFileSync(gcodePath), { filename: gcodeName });
+    const mp = buildMultipartUpload({ filename: gcodeName, buffer: fs.readFileSync(gcodePath) });
     // No timeout for uploads: file size × network speed is uncontrollable (traps.md #148).
     const uploadUrl = `${getBaseUrl()}/server/files/upload`;
     const uploadResp = await fetch(uploadUrl, {
       method: "POST",
-      headers: { ...moonrakerHeaders(), ...formData.getHeaders() },
-      body: formData,
-      agent: agentFor(uploadUrl),
+      headers: { ...moonrakerHeaders(), ...mp.headers },
+      body: mp.body,
+      duplex: mp.duplex,
     });
     const respText = await uploadResp.text();
     let respData;

@@ -5,7 +5,7 @@ const { pipeline } = require("stream");
 const { log } = require("../lib/log");
 const { getBaseUrl, hasUpstreamTarget, moonrakerHeaders } = require("../lib/config");
 const { fetchWithTimeout } = require("../lib/printer");
-const { proxyToMoonraker, wcPath } = require("../lib/http");
+const { proxyToMoonraker, wcPath, toNodeReadable } = require("../lib/http");
 
 const router = express.Router();
 
@@ -28,10 +28,8 @@ router.get("/webcam/{*path}", async (req, res) => {
   const url = `${getBaseUrl()}/webcam/${p}${qs}`;
   try {
     const r = await fetchWithTimeout(url, { headers: moonrakerHeaders() }, 30000);
-    // node-fetch auto-decompresses gzip/deflate, so the body we forward is
-    // already decoded — forwarding upstream content-encoding/content-length
-    // makes clients try to gunzip plain text (zlib "incorrect header check",
-    // breaks cascade: Bridge A fetching from Bridge B). Strip both.
+    // fetch() auto-decompresses gzip/deflate, so the body we forward is
+    // already decoded — strip both content-encoding and content-length.
     const skipHeaders = ["transfer-encoding", "connection", "content-encoding", "content-length"];
     for (const [k, v] of r.headers.entries()) {
       if (!skipHeaders.includes(k.toLowerCase())) {
@@ -43,7 +41,7 @@ router.get("/webcam/{*path}", async (req, res) => {
     log("DEBUG", `Webcam proxy: /webcam/${p} → ${r.status} (streaming)`);
     res.status(r.status);
     if (!r.body) return res.end();
-    pipeline(r.body, res, (err) => {
+    pipeline(toNodeReadable(r.body), res, (err) => {
       if (err) {
         log("ERROR", `Webcam stream error /webcam/${p}: ${err.message}`);
         res.destroy();

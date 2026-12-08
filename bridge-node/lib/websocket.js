@@ -124,6 +124,13 @@ function handleWsConnection(ws) {
   });
 }
 
+/** Close every connected Device tab WebSocket (e.g. on printer switch or shutdown). */
+function closeAllClientSockets(code = 1001, reason = "reconnect") {
+  for (const ws of [...bridgeWsClients]) {
+    safeWsClose(ws, code, reason);
+  }
+}
+
 /** Serve /websocket on an HTTP server. */
 function attachWebSocket(server) {
   const verifyClient = wsVerifyClient(() => printerConfig.allowedHosts, log);
@@ -132,4 +139,4 @@ function attachWebSocket(server) {
   return wss;
 }
 
-module.exports = { attachWebSocket, isSendableCloseCode };
+module.exports = { attachWebSocket, closeAllClientSockets, isSendableCloseCode };

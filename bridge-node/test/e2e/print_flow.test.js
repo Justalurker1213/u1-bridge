@@ -7,11 +7,10 @@
  */
 const test = require("node:test");
 const assert = require("node:assert");
-const fetch = require("node-fetch");
 const { startFakeMoonraker } = require("./fake-moonraker");
 const { startBridge, jsonp, sampleGcode, slicerUpload } = require("./helpers");
 
-const REMOTE = { "X-Forwarded-For": "100.101.102.103" }; // looks like a tailnet client behind tailscale serve
+const REMOTE = { "X-Forwarded-For": "100.101.102.103" }; // simulates a proxied remote client
 
 async function setup(opts) {
   const printer = await startFakeMoonraker(opts);
@@ -110,14 +109,42 @@ test("save_config clears saved API key on explicit clear or host change", async 
   assert.strictEqual((await jsonp(bridge.base, "/api/bridge/config.js")).has_apikey, false);
 });
 
+test("multi-printer add, switch and delete keep API keys isolated and never expose them", async (t) => {
+  const { printer, bridge, done } = await setup();
+  t.after(done);
+  // Initial single printer is auto-migrated into printers[]
+  const initial = await jsonp(bridge.base, "/api/bridge/config.js");
+  assert.strictEqual(initial.printers.length, 1);
+  const firstId = initial.printers[0].id;
+  // Add a second printer with its own API key
+  const added = await jsonp(bridge.base, "/api/bridge/save_config.js?new_printer=1&name=Workshop+U1&host=192.168.1.50&port=81&apikey=k2");
+  assert.strictEqual(added.ok, true);
+  assert.strictEqual(added.printers.length, 2);
+  assert.strictEqual(added.printer_name, "Workshop U1");
+  assert.strictEqual(added.printer_host, "192.168.1.50");
+  assert.strictEqual(added.has_apikey, true);
+  assert.strictEqual("apikey" in added.printers[1], false, "API key is never returned in printer list");
+  const secondId = added.active_printer_id;
+  assert.notStrictEqual(secondId, firstId);
+  // Switch back to first printer -> its empty key is restored (no leak from second)
+  const switched = await jsonp(bridge.base, `/api/bridge/switch_printer.js?id=${encodeURIComponent(firstId)}`);
+  assert.strictEqual(switched.ok, true);
+  assert.strictEqual(switched.printer_host, "127.0.0.1");
+  assert.strictEqual(switched.printer_port, printer.port);
+  assert.strictEqual(switched.has_apikey, false);
+  // Delete second printer
+  const deleted = await jsonp(bridge.base, `/api/bridge/delete_printer.js?id=${encodeURIComponent(secondId)}`);
+  assert.strictEqual(deleted.ok, true);
+  assert.strictEqual(deleted.printers.length, 1);
+});
+
 test("multipart upload proxied through /server/files/upload preserves the file body", async (t) => {
   const { printer, bridge, done } = await setup();
   t.after(done);
-  const FormData = require("form-data");
   const form = new FormData();
   const payload = sampleGcode();
-  form.append("file", Buffer.from(payload), { filename: "fluidd.gcode" });
-  const r = await fetch(`${bridge.base}/server/files/upload`, { method: "POST", body: form, headers: form.getHeaders() });
+  form.append("file", new Blob([payload]), "fluidd.gcode");
+  const r = await fetch(`${bridge.base}/server/files/upload`, { method: "POST", body: form });
   assert.strictEqual(r.status, 201);
   assert.ok(printer.files.has("fluidd.gcode"), "printer received the uploaded file");
   assert.strictEqual(printer.files.get("fluidd.gcode").toString("utf8"), payload);

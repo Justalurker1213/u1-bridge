@@ -19,9 +19,6 @@ const os = require("os");
 const path = require("path");
 const readline = require("readline");
 
-let fetch;
-try { fetch = require("node-fetch"); } catch (_) { fetch = globalThis.fetch; }
-
 // ─── Config location (same rules as server.js) ───
 function defaultConfigDir() {
   if (process.env.BRIDGE_CONFIG_DIR) return process.env.BRIDGE_CONFIG_DIR;

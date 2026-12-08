@@ -5,12 +5,31 @@ const { spawn } = require("child_process");
 const { isValidPrinterHost } = require("../security");
 const { BRIDGE_VERSION } = require("../lib/paths");
 const { log } = require("../lib/log");
-const { printerConfig, saveConfig, getBaseUrl, hasUpstreamTarget, moonrakerHeaders } = require("../lib/config");
-const { fetchWithTimeout } = require("../lib/printer");
+const {
+  printerConfig,
+  saveConfig,
+  listPrinters,
+  activePrinterName,
+  upsertPrinter,
+  selectPrinter,
+  deletePrinter,
+  getBaseUrl,
+  hasUpstreamTarget,
+  moonrakerHeaders,
+} = require("../lib/config");
+const { fetchWithTimeout, closeRpcSocket } = require("../lib/printer");
+const { closeAllClientSockets } = require("../lib/websocket");
+const { clearPrinterSession } = require("../lib/print_jobs");
 const { openPathExternally } = require("../lib/system");
 const { requireLocal, sendJsonp } = require("../lib/http");
 
 const router = express.Router();
+
+function resetPrinterConnections(reason) {
+  closeRpcSocket(reason);
+  closeAllClientSockets(1001, reason);
+  clearPrinterSession();
+}
 
 /** What the WebUI is told about this Bridge's connection (no API key). */
 function connectionInfo() {
@@ -18,6 +37,9 @@ function connectionInfo() {
     version: BRIDGE_VERSION,
     printer_host: printerConfig.host,
     printer_port: printerConfig.port,
+    printer_name: activePrinterName(),
+    active_printer_id: printerConfig.activePrinterId || "",
+    printers: listPrinters(),
     has_apikey: !!printerConfig.apikey,
   };
 }
@@ -26,7 +48,7 @@ router.get("/api/bridge/config", (req, res) => res.json(connectionInfo()));
 
 router.get("/api/bridge/config.js", (req, res) => sendJsonp(req, res, connectionInfo()));
 
-// Save printer connection config (host, port, optional apikey, optional clear_apikey=1).
+// Save printer connection config (host, port, optional name/id/apikey/clear_apikey/new_printer).
 router.get("/api/bridge/save_config.js", (req, res) => {
   // Local-only: a changed printer address would otherwise receive the saved API key
   if (!requireLocal(req, res, "Changing the connection")) return;
@@ -34,23 +56,48 @@ router.get("/api/bridge/save_config.js", (req, res) => {
     const host = (typeof req.query.host === "string" ? req.query.host : "").trim();
     if (!host) throw new Error("host is required");
     if (!isValidPrinterHost(host)) throw new Error("Enter the printer's IP address or host name (no http:// or port)");
-    const hostChanged = printerConfig.host && printerConfig.host.toLowerCase() !== host.toLowerCase();
-    printerConfig.host = host;
-    printerConfig.port = parseInt(req.query.port, 10) || 80;
-    if (req.query.clear_apikey === "1") {
-      printerConfig.apikey = "";
-    } else if (typeof req.query.apikey === "string" && req.query.apikey !== "") {
-      printerConfig.apikey = req.query.apikey;
-    } else if (hostChanged) {
-      // Never leak the previous printer's API key to a different host
-      printerConfig.apikey = "";
-    }
+    const port = parseInt(req.query.port, 10) || 80;
+    const name = typeof req.query.name === "string" ? req.query.name.trim() : "";
+    const clearApikey = req.query.clear_apikey === "1";
+    const apikey = typeof req.query.apikey === "string" ? req.query.apikey : "";
+    const isNew = req.query.new_printer === "1";
+    const targetId = isNew
+      ? ""
+      : (typeof req.query.id === "string" && req.query.id.trim() ? req.query.id.trim() : (printerConfig.activePrinterId || ""));
+    const entry = upsertPrinter({ id: targetId, name, host, port, apikey, clearApikey, activate: true });
     saveConfig();
-    log("INFO", `Connection target: printer ${host}:${printerConfig.port}`);
-    sendJsonp(req, res, { ok: true });
+    resetPrinterConnections("printer_changed");
+    log("INFO", `Connection target: ${entry.name} (${entry.host}:${entry.port})`);
+    sendJsonp(req, res, { ok: true, ...connectionInfo() });
   } catch (e) {
     sendJsonp(req, res, { ok: false, error: e.message });
   }
+});
+
+// Switch active printer by saved id.
+router.get("/api/bridge/switch_printer.js", (req, res) => {
+  if (!requireLocal(req, res, "Switching printers")) return;
+  const id = typeof req.query.id === "string" ? req.query.id.trim() : "";
+  if (!id) return sendJsonp(req, res, { ok: false, error: "id is required" });
+  const entry = selectPrinter(id);
+  if (!entry) return sendJsonp(req, res, { ok: false, error: "Printer not found" });
+  saveConfig();
+  resetPrinterConnections("printer_switched");
+  log("INFO", `Switched active printer to ${entry.name} (${entry.host}:${entry.port})`);
+  sendJsonp(req, res, { ok: true, ...connectionInfo() });
+});
+
+// Delete a saved printer by id.
+router.get("/api/bridge/delete_printer.js", (req, res) => {
+  if (!requireLocal(req, res, "Deleting a printer")) return;
+  const id = typeof req.query.id === "string" ? req.query.id.trim() : "";
+  if (!id) return sendJsonp(req, res, { ok: false, error: "id is required" });
+  const wasActive = printerConfig.activePrinterId === id;
+  if (!deletePrinter(id)) return sendJsonp(req, res, { ok: false, error: "Printer not found" });
+  saveConfig();
+  if (wasActive) resetPrinterConnections("printer_deleted");
+  log("INFO", `Deleted saved printer ${id}`);
+  sendJsonp(req, res, { ok: true, ...connectionInfo() });
 });
 
 router.get("/api/bridge/proxy.js", async (req, res) => {

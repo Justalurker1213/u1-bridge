@@ -10,11 +10,11 @@ document.head.appendChild(s);
 })();
 
 bridgeGET('/api/bridge/config',function(d){
-if(d&&d.printer_host){
-$('devIp').textContent=d.printer_host+':'+(d.printer_port||80);
-}
-if(d&&d.version){
+if(d){
+renderTopbarPrinters(d);
+if(d.version){
 $('devVer').textContent='v'+d.version;
+}
 }
 });
 

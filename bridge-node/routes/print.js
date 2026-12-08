@@ -2,19 +2,16 @@
 /** Printing: slicer uploads, the pending print, Confirm Print, build plates, the filament plan. */
 const express = require("express");
 const fs = require("fs");
-const fetch = require("node-fetch");
 const spoolman = require("../spoolman");
 const plate = require("../plate");
 const filamentTemps = require("../filament_temps");
 const { isLocalRequest } = require("../netUtils");
-const { progressStream } = require("../upload_status");
 const { log } = require("../lib/log");
 const { printerConfig, getBaseUrl, hasUpstreamTarget, moonrakerHeaders } = require("../lib/config");
-const { agentFor } = require("../lib/printer");
 const { notifyWebui } = require("../lib/events");
 const { spoolTracker } = require("../lib/spool_tracker");
 const { uploadStatus, startPrintWithOptions, cacheGcode, getPrinterGcode, patchGcodeLayout, pending } = require("../lib/print_jobs");
-const { proxyToMoonraker, sendJsonp } = require("../lib/http");
+const { proxyToMoonraker, sendJsonp, buildMultipartUpload } = require("../lib/http");
 
 const router = express.Router();
 
@@ -110,31 +107,33 @@ async function handleUploadWithConfirm(req, res) {
         log("INFO", `G-code layout patched: CONFIG_BLOCK moved to end for ${originalFilename}`);
       }
     }
-    const FD = require("form-data");
     // No timeout for uploads: file size × network speed is uncontrollable.
     // Moonraker offline → TCP fails fast; Moonraker slow → must wait for large files.
     // Fixed timeout caused regression on large G-code (traps.md #148).
-    // Retry once on transient network errors; a form-data stream can only be
+    // Retry once on transient network errors; a multipart stream can only be
     // consumed once, so the body is rebuilt per attempt. Moonraker upload is
     // idempotent (same filename overwrites), so a retry is safe.
     const uploadUrl = `${getBaseUrl()}/server/files/upload`;
     upload.update({ stage: "uploading", received: 0, total: fileContent.length });
     const buildUpload = () => {
-      const formData = new FD();
-      const body = progressStream(fileContent, (sent, total) => upload.update({ received: sent, total }));
-      formData.append("file", body, { filename: originalFilename, knownLength: fileContent.length });
-      return { formData, headers: { ...moonrakerHeaders(), ...formData.getHeaders() } };
+      const mp = buildMultipartUpload({
+        filename: originalFilename,
+        buffer: fileContent,
+        onProgress: (sent, total) => upload.update({ received: sent, total }),
+      });
+      return { body: mp.body, duplex: mp.duplex, headers: { ...moonrakerHeaders(), ...mp.headers } };
     };
     let uploadResp;
     for (let attempt = 0; ; attempt++) {
       try {
-        const { formData, headers } = buildUpload();
-        uploadResp = await fetch(uploadUrl, { method: "POST", headers, body: formData, agent: agentFor(uploadUrl) });
+        const { body, duplex, headers } = buildUpload();
+        uploadResp = await fetch(uploadUrl, { method: "POST", headers, body, duplex });
         break;
       } catch (e) {
-        const retriable = ["ECONNRESET", "ETIMEDOUT", "EPIPE", "ECONNREFUSED", "EAI_AGAIN"].includes(e.code) || e.type === "system";
+        const code = e.code || (e.cause && e.cause.code);
+        const retriable = ["ECONNRESET", "ETIMEDOUT", "EPIPE", "ECONNREFUSED", "EAI_AGAIN"].includes(code) || e.type === "system";
         if (attempt >= 1 || !retriable) throw e;
-        log("WARN", `Upload attempt 1 failed (${e.code || e.message}), retrying once in 2s...`);
+        log("WARN", `Upload attempt 1 failed (${code || e.message}), retrying once in 2s...`);
         await new Promise((r) => setTimeout(r, 2000));
       }
     }

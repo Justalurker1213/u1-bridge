@@ -2,7 +2,7 @@
  * Request guards for the Bridge HTTP + WebSocket server.
  *
  * The Bridge exposes state-changing GET/JSONP endpoints (save_config,
- * set_remote_access, restart, start_print, ...) and a transparent Moonraker
+ * switch_printer, restart, start_print, ...) and a transparent Moonraker
  * proxy. Without a guard, any web page open in the user's normal browser could
  * drive them with a <script src="http://127.0.0.1:13628/..."> tag (CSRF), read
  * JSONP responses cross-origin, open a WebSocket to send G-code, or reach the
@@ -10,8 +10,8 @@
  *
  * The WebUI and Fluidd are always served from the Bridge itself and only use
  * relative URLs, so every legitimate browser request is same-origin. Non-browser
- * clients (BambuStudio's uploader, a cascade Bridge using node-fetch, curl)
- * send no Origin / Sec-Fetch-Site headers and are unaffected.
+ * clients (BambuStudio's uploader, curl) send no Origin / Sec-Fetch-Site
+ * headers and are unaffected.
  */
 
 const os = require("os");

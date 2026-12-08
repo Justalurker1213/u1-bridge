@@ -1,13 +1,13 @@
 "use strict";
 /** Print jobs: upload progress, the pending print, starting a print with filament mapping, G-code rewrite and cache. */
-const fetch = require("node-fetch");
 const plate = require("../plate");
 const filamentTemps = require("../filament_temps");
 const { parseExtruderMapTable } = require("../security");
-const { UploadStatus, progressStream } = require("../upload_status");
+const { UploadStatus } = require("../upload_status");
 const { log } = require("./log");
 const { printerConfig, saveConfig, getBaseUrl, moonrakerHeaders } = require("./config");
-const { agentFor, moonrakerFetch, sendGcode, klipperMsg, callMoonrakerJsonRpc } = require("./printer");
+const { moonrakerFetch, sendGcode, klipperMsg, callMoonrakerJsonRpc } = require("./printer");
+const { buildMultipartUpload } = require("./http");
 const { notifyWebui } = require("./events");
 const { spoolTracker } = require("./spool_tracker");
 
@@ -95,9 +95,8 @@ async function startPrintWithOptions(filename, query, label) {
         prog.update({ detail: phase, frac, received: done || 0, total: total || 0 });
       });
     }
-    // Each sendGcode opens its own Moonraker WebSocket, so a round-trip per command
-    // adds up (worst over Tailscale). Klipper runs a multi-line script in order and
-    // stops at the first failing line, so the whole mapping goes in one script.
+    // Klipper runs a multi-line script in order and stops at the first failing
+    // line, so the whole mapping goes in one RPC round-trip.
     if (mapTable.length > 0) {
       const usedExtruders = [...new Set(mapTable.map(([, m]) => m))].sort((a, b) => a - b);
       const lines = mapTable.map(([configExt, mapExt]) => `SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=${configExt} MAP_EXTRUDER=${mapExt}`);
@@ -162,13 +161,14 @@ async function getPrinterGcode(printerPath, onProgress) {
   const r = await moonrakerFetch(`/server/files/gcodes/${encoded}`);
   if (!r.ok) throw new Error(`Couldn't read ${printerPath} from the printer (HTTP ${r.status})`);
   let buf;
-  if (onProgress && r.body && typeof r.body.on === "function") {
+  if (onProgress && r.body && typeof r.body[Symbol.asyncIterator] === "function") {
     const total = parseInt(r.headers.get("content-length"), 10) || 0;
     const chunks = [];
     let got = 0;
     for await (const c of r.body) {
-      chunks.push(c);
-      got += c.length;
+      const b = Buffer.isBuffer(c) ? c : Buffer.from(c);
+      chunks.push(b);
+      got += b.length;
       onProgress(got, total);
     }
     buf = Buffer.concat(chunks);
@@ -180,15 +180,21 @@ async function getPrinterGcode(printerPath, onProgress) {
 }
 
 async function uploadGcodeToPrinter(printerPath, buf, onProgress) {
-  const FD = require("form-data");
-  const form = new FD();
   const dir = printerPath.includes("/") ? printerPath.slice(0, printerPath.lastIndexOf("/")) : "";
-  if (dir) form.append("path", dir);
   const name = printerPath.slice(printerPath.lastIndexOf("/") + 1);
-  if (onProgress) form.append("file", progressStream(buf, onProgress), { filename: name, knownLength: buf.length });
-  else form.append("file", buf, { filename: name });
+  const mp = buildMultipartUpload({
+    fields: dir ? { path: dir } : {},
+    filename: name,
+    buffer: buf,
+    onProgress,
+  });
   const url = `${getBaseUrl()}/server/files/upload`;
-  const r = await fetch(url, { method: "POST", headers: { ...moonrakerHeaders(), ...form.getHeaders() }, body: form, agent: agentFor(url) });
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { ...moonrakerHeaders(), ...mp.headers },
+    body: mp.body,
+    duplex: mp.duplex,
+  });
   if (r.status !== 200 && r.status !== 201) throw new Error(`Re-upload failed: HTTP ${r.status}`);
   cacheGcode(printerPath, buf);
 }
@@ -278,4 +284,10 @@ function patchGcodeLayout(content) {
 // The upload waiting for Confirm Print in the Device tab ("" = none)
 const pending = { file: "" };
 
-module.exports = { uploadStatus, printStartStatus, verifyExtruderMap, spoolmanTempOverrides, startPrintWithOptions, cacheGcode, getPrinterGcode, uploadGcodeToPrinter, rewritePrintGcode, patchGcodeLayout, pending };
+/** Clear cached G-code and pending print when switching to a different printer. */
+function clearPrinterSession() {
+  pending.file = "";
+  gcodeCache.clear();
+}
+
+module.exports = { uploadStatus, printStartStatus, verifyExtruderMap, spoolmanTempOverrides, startPrintWithOptions, cacheGcode, getPrinterGcode, uploadGcodeToPrinter, rewritePrintGcode, patchGcodeLayout, pending, clearPrinterSession };
