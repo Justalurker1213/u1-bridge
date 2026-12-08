@@ -105,6 +105,29 @@ describe("filament_sync", () => {
     assert.equal(j.app.language, "en");
     assert.ok(fs.existsSync(conf + ".bridge-backup"));
   });
+
+  it("reads BambuStudio dark_color_mode and prefers the most recently modified conf", () => {
+    const d1 = fs.mkdtempSync(path.join(os.tmpdir(), "bsdark1-"));
+    const d2 = fs.mkdtempSync(path.join(os.tmpdir(), "bsdark2-"));
+    const c1 = path.join(d1, "BambuStudio.conf");
+    const c2 = path.join(d2, "BambuStudio.conf");
+    const j1 = JSON.stringify({ app: { dark_color_mode: "1" } }, null, 4);
+    fs.writeFileSync(c1, j1 + "\n" + fsync.md5Line(j1));
+    assert.equal(fsync.readBambuTheme([d1]), "dark");
+
+    const j2 = JSON.stringify({ app: { dark_color_mode: "0" } }, null, 4);
+    fs.writeFileSync(c2, j2);
+    // Make d2 strictly newer than d1
+    const oldTime = new Date(Date.now() - 60000);
+    fs.utimesSync(c1, oldTime, oldTime);
+    assert.equal(fsync.readBambuTheme([d1, d2]), "light");
+
+    // Missing key returns empty string
+    fs.writeFileSync(c2, JSON.stringify({ app: {} }));
+    assert.equal(fsync.readBambuTheme([d2]), "");
+    fs.rmSync(d1, { recursive: true, force: true });
+    fs.rmSync(d2, { recursive: true, force: true });
+  });
 });
 
 describe("spoolman.matchSpool", () => {

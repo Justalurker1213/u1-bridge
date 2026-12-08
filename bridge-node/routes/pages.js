@@ -8,7 +8,8 @@ const { isValidPrinterHost, escapeHtml } = require("../security");
 const { WEB_DIR } = require("../lib/paths");
 const { log } = require("../lib/log");
 const { printerConfig, loadConfig, saveConfig, getBaseUrl, hasUpstreamTarget } = require("../lib/config");
-const { wcPath } = require("../lib/http");
+const { readBambuTheme } = require("../filament_sync");
+const { wcPath, sendThemedHtml } = require("../lib/http");
 
 const router = express.Router();
 
@@ -68,7 +69,7 @@ router.get(["/", "/webui.html"], (req, res) => {
   }
 
   const webuiPath = path.join(WEB_DIR, "webui.html");
-  if (fs.existsSync(webuiPath)) return res.sendFile(webuiPath, { dotfiles: 'allow' });
+  if (fs.existsSync(webuiPath)) return sendThemedHtml(res, webuiPath, readBambuTheme());
   return res.type("html").send(renderFallbackPage());
 });
 

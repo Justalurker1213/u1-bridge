@@ -16,12 +16,30 @@ function toggleDebugAuto(){
   else{dbgAutoInterval=setInterval(loadDebugLogs,2000);$('dbgAutoBtn').textContent='Auto: ON';$('dbgAutoBtn').style.color='#4caf50';loadDebugLogs();}
 }
 
+// Theme sync with BambuStudio preferences (dark_color_mode)
+function applyTheme(theme){
+  var root=document.documentElement;
+  if(theme==='dark'||theme==='light'){
+    root.setAttribute('data-theme',theme);
+  }else{
+    root.removeAttribute('data-theme');
+  }
+  var frame=document.getElementById('spoolsFrame');
+  if(frame&&frame.contentDocument&&frame.contentDocument.documentElement){
+    try{
+      if(theme==='dark'||theme==='light')frame.contentDocument.documentElement.setAttribute('data-theme',theme);
+      else frame.contentDocument.documentElement.removeAttribute('data-theme');
+    }catch(e){}
+  }
+}
+
 // Printer switcher in top bar + Printer Settings Modal
 var _cfgPrinters=[];
 var _cfgEditId='';
 var _cfgIsNew=false;
 
 function renderTopbarPrinters(d){
+  if(d&&typeof d.theme==='string')applyTheme(d.theme);
   var nameEl=$('devName');
   var selEl=$('printerSelect');
   var ipEl=$('devIp');

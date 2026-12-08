@@ -2,6 +2,11 @@
 
 U1 Bridge versions started at 1.0.0 when the project moved to its own repository. Entries before that (5.x and earlier) are from the original project by VitasGuo and the fork it grew out of. Pitfall numbers (#…) refer to [traps.md](traps.md).
 
+## Unreleased
+
+**Added**
+- **Automatic dark mode following BambuStudio.** The Device tab, Convert tab, and Spools page now read `app.dark_color_mode` from `BambuStudio.conf` and match BambuStudio's dark theme automatically (with zero white flash on load and live sync when returning to the tab).
+
 ## 1.3.0
 
 **Added**

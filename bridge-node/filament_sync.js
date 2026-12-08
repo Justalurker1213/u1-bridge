@@ -26,6 +26,11 @@ const TOOLHEADS = 4;
 
 // ─── Where BambuStudio keeps things ───
 function bambuConfigDirs() {
+  if (process.env.BRIDGE_BAMBU_CONFIG_DIR) {
+    return fs.existsSync(path.join(process.env.BRIDGE_BAMBU_CONFIG_DIR, "BambuStudio.conf"))
+      ? [process.env.BRIDGE_BAMBU_CONFIG_DIR]
+      : [];
+  }
   const dirs = [];
   if (process.platform === "win32") {
     const appdata = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
@@ -39,6 +44,32 @@ function bambuConfigDirs() {
       path.join(os.homedir(), ".var/app/com.bambulab.BambuStudio/config/BambuStudio"));
   }
   return dirs.filter((d) => fs.existsSync(path.join(d, "BambuStudio.conf")));
+}
+
+/**
+ * Read BambuStudio's Dark Mode preference from BambuStudio.conf (`app.dark_color_mode`).
+ * Picks the most recently modified BambuStudio config directory (stable or Beta).
+ * Returns "dark", "light", or "" if not found / not set.
+ */
+function readBambuTheme(dirs = bambuConfigDirs()) {
+  const candidates = (Array.isArray(dirs) ? dirs : [])
+    .map((d) => {
+      const file = path.join(d, "BambuStudio.conf");
+      try { return { file, mtimeMs: fs.statSync(file).mtimeMs }; } catch (_) { return null; }
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+  for (const { file } of candidates) {
+    try {
+      const raw = fs.readFileSync(file, "utf-8").replace(/^\uFEFF/, "");
+      const { json } = splitConf(raw);
+      const parsed = JSON.parse(json);
+      const val = parsed && parsed.app && parsed.app.dark_color_mode;
+      if (val === true || val === 1 || val === "1" || val === "true") return "dark";
+      if (val === false || val === 0 || val === "0" || val === "false") return "light";
+    } catch (_) { /* unreadable or malformed; try next */ }
+  }
+  return "";
 }
 
 /** Names of all "… @U1" filament presets BambuStudio knows about. */
@@ -262,6 +293,7 @@ class FilamentSync {
 
 module.exports = {
   bambuConfigDirs,
+  readBambuTheme,
   listU1FilamentPresets,
   matchPreset,
   toHexColor,

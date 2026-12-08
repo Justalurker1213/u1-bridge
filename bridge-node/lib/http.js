@@ -1,6 +1,7 @@
 "use strict";
 /** HTTP helpers: JSONP replies, local-only actions, and streaming requests through to Moonraker. */
 const crypto = require("crypto");
+const fs = require("fs");
 const { Readable, pipeline } = require("stream");
 const { isLocalRequest } = require("../netUtils");
 const { progressStream } = require("../upload_status");
@@ -169,4 +170,13 @@ function requireLocal(req, res, what) {
   return false;
 }
 
-module.exports = { proxyToMoonraker, wcPath, errMsg, sendJsonp, requireLocal, toNodeReadable, buildMultipartUpload };
+/** Send an HTML file with data-theme="<dark|light>" injected on <html> to avoid light/dark flicker. */
+function sendThemedHtml(res, filePath, theme) {
+  let html = fs.readFileSync(filePath, "utf-8");
+  if (theme === "dark" || theme === "light") {
+    html = html.replace(/<html\b([^>]*)>/i, `<html$1 data-theme="${theme}">`);
+  }
+  res.type("html").send(html);
+}
+
+module.exports = { proxyToMoonraker, wcPath, errMsg, sendJsonp, requireLocal, toNodeReadable, buildMultipartUpload, sendThemedHtml };

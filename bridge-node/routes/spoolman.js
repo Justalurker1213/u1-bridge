@@ -9,15 +9,15 @@ const { WEB_DIR } = require("../lib/paths");
 const { log } = require("../lib/log");
 const { saveConfig } = require("../lib/config");
 const { spoolTracker } = require("../lib/spool_tracker");
-
-const { requireLocal, sendJsonp } = require("../lib/http");
+const { readBambuTheme } = require("../filament_sync");
+const { requireLocal, sendJsonp, sendThemedHtml } = require("../lib/http");
 
 const router = express.Router();
 
 
 router.get("/spoolman", (req, res) => {
   const p = path.join(WEB_DIR, "spoolman.html");
-  if (fs.existsSync(p)) return res.sendFile(p, { dotfiles: "allow" });
+  if (fs.existsSync(p)) return sendThemedHtml(res, p, readBambuTheme());
   res.status(404).send("spoolman.html not found — re-run the installer");
 });
 

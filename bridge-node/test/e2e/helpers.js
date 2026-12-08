@@ -15,12 +15,12 @@ function freePort() {
   });
 }
 
-async function startBridge({ moonrakerPort, config = {} }) {
+async function startBridge({ moonrakerPort, config = {}, env = {} }) {
   const port = await freePort();
   const configDir = fs.mkdtempSync(path.join(os.tmpdir(), "bridge-e2e-"));
   fs.writeFileSync(path.join(configDir, "bridge_config.json"), JSON.stringify({ host: "127.0.0.1", port: moonrakerPort, ...config }));
   const child = spawn(process.execPath, [path.join(__dirname, "..", "..", "server.js")], {
-    env: { ...process.env, BRIDGE_PORT: String(port), BRIDGE_CONFIG_DIR: configDir },
+    env: { ...process.env, ...env, BRIDGE_PORT: String(port), BRIDGE_CONFIG_DIR: configDir },
     stdio: ["ignore", "ignore", "pipe"],
   });
   let stderr = "";

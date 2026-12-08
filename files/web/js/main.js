@@ -21,4 +21,17 @@ $('devVer').textContent='v'+d.version;
 applyStrings();
 connect();
 
+// Re-check BambuStudio dark mode when returning to the Device tab (throttled)
+var _lastThemeCheck=0;
+function syncBambuTheme(){
+  var now=Date.now();
+  if(now-_lastThemeCheck<3000)return;
+  _lastThemeCheck=now;
+  bridgeGET('/api/bridge/config',function(d){
+    if(d&&typeof d.theme==='string')applyTheme(d.theme);
+  });
+}
+window.addEventListener('focus',syncBambuTheme);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)syncBambuTheme();});
+
 var dbgAutoInterval=null;
