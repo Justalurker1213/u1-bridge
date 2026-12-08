@@ -21,14 +21,16 @@ function launchUpdateHelper(plan) {
       if (!/^\d+\.\d+\.\d+$/.test(String(plan.version || ""))) {
         return reject(new Error(`Invalid update version: ${plan.version}`));
       }
-      // Elevated (UAC) because the profiles and Bridge live under Program Files.
-      // Start-Process returns once the prompt is answered and throws if declined.
+      // Elevated (UAC) because the profiles and Bridge live under Program Files,
+      // and hidden: the helper closes and reopens BambuStudio by itself and
+      // never asks anything (traps.md #172). Start-Process returns once the
+      // prompt is answered and throws if declined.
       const q = (v) => `"${v}"`; // paths can't contain double quotes on Windows
       const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", q(plan.helper),
         "-PkgDir", q(plan.pkgDir), "-StatusFile", q(plan.statusFile), "-Version", q(plan.version)];
       if (plan.bambuDir) args.push("-BambuDir", q(plan.bambuDir));
       const argList = args.join(" ").replace(/'/g, "''");
-      const script = `try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList '${argList}' -ErrorAction Stop; exit 0 } ` +
+      const script = `try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -WindowStyle Hidden -ArgumentList '${argList}' -ErrorAction Stop; exit 0 } ` +
         `catch { [Console]::Error.WriteLine($_.Exception.Message); exit 5 }`;
       const ps = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
         "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { windowsHide: true });

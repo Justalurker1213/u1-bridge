@@ -2,9 +2,10 @@
 
 U1 Bridge versions started at 1.0.0 when the project moved to its own repository. Entries before that (5.x and earlier) are from the original project by VitasGuo and the fork it grew out of. Pitfall numbers (#…) refer to [traps.md](traps.md).
 
-## Unreleased
+## 1.2.0
 
 **Changed**
+- **Windows updates run by themselves.** After you confirm and approve the Windows permission prompt, BambuStudio closes, the update installs in the background and BambuStudio reopens. No window to watch or questions to answer. If your project has unsaved changes, BambuStudio asks before closing (#172).
 - Cleaned up the release ZIP and repo root: only `install.bat`, `uninstall.bat`, `install.sh`, `uninstall.sh`, `README.md`, `LICENSE`, `bridge-node/`, and `files/` sit at the top level (profiles, WebUI assets, PowerShell modules, and secondary scripts live under `files/`; developer logs `CHANGELOG.md`/`traps.md` are omitted from the release ZIP).
 - Removed Tailscale / Remote Bridge cascade and remote-access bind modes; the Bridge now always binds to `127.0.0.1` only.
 - About and the README now say that U1 Bridge is built by Claude, Anthropic's AI model, under the maintainer's direction.

@@ -52,7 +52,7 @@ try { Get-ChildItem -Path $pkgDir -Recurse -File | Unblock-File -ErrorAction Sil
 Import-Module "$scriptsDir\install-common.psm1"
 Write-Diag "Elevated; module loaded"
 Set-InstallerUnattended -AllowNodeDownload $true   # never block on console prompts
-$Version = "1.1.0"
+$Version = "1.2.0"
 
 # ---- State ----------------------------------------------------------------------
 $state = @{

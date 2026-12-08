@@ -12,11 +12,11 @@ Import-Module "$PSScriptRoot\install-common.psm1"
 if ($Unattended) { Set-InstallerUnattended -AllowNodeDownload:$AllowNodeDownload }
 Set-ConsoleUtf8
 
-if (-not $Unattended) { $Host.UI.RawUI.WindowTitle = "U1 Bridge v1.1.0 Installer" }
+if (-not $Unattended) { $Host.UI.RawUI.WindowTitle = "U1 Bridge v1.2.0 Installer" }
 
 Write-Host ""
 Write-Host "  ======================================================" -ForegroundColor Cyan
-Write-Host "    U1 Bridge v1.1.0" -ForegroundColor Cyan
+Write-Host "    U1 Bridge v1.2.0" -ForegroundColor Cyan
 Write-Host "  ======================================================" -ForegroundColor Cyan
 Write-Host ""
 

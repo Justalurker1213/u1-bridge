@@ -1,8 +1,8 @@
 #!/bin/bash
-# U1 Bridge v1.1.0 - Linux Uninstaller
+# U1 Bridge v1.2.0 - Linux Uninstaller
 set -e
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 BRIDGE_PORT=13628
 
 # Colors

@@ -106,7 +106,7 @@ The Bridge checks this project's releases shortly after it starts and every 6 ho
 
 The Bridge downloads the release, checks it against GitHub's checksum, and then:
 
-- **Windows:** approve the Windows permission prompt with your own account. A small window waits for you to **close BambuStudio**, installs the update (your settings and auto-start choice are kept), and offers to reopen BambuStudio. To cancel, close that window before closing BambuStudio.
+- **Windows:** confirm, then approve the Windows permission prompt with your own account. BambuStudio closes by itself (if your project has unsaved changes it asks first, so save before updating), the update installs in the background, and BambuStudio reopens, about a minute later. Your settings and auto-start choice are kept. If BambuStudio doesn't close within 5 minutes, nothing is changed and you can try again.
 - **Linux:** the new Bridge is prepared next to the current one and the Bridge restarts on it; the page reloads when it's back. If the new version doesn't start, the previous one is put back. Printer profiles aren't changed (they may need `sudo`): if the release notes mention profile changes, also run `./files/scripts/reinstall.sh` from the release ZIP.
 
 Updates can only be started on the computer the Bridge runs on. The result shows in About afterwards; details are in `update/update-install.log` in the settings folder.
