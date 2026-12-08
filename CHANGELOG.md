@@ -2,7 +2,7 @@
 
 U1 Bridge versions started at 1.0.0 when the project moved to its own repository. Entries before that (5.x and earlier) are from the original project by VitasGuo and the fork it grew out of. Pitfall numbers (#…) refer to [traps.md](traps.md).
 
-## Unreleased
+## 1.3.0
 
 **Added**
 - **Multi-printer support.** Save multiple printers in the gear settings dialog (each with its own name, host/port, and optional API key) and switch between them from the top bar or settings modal.
