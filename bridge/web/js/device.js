@@ -57,13 +57,12 @@ camStopMonitor();
 $('camImg').src='';$('camImg').style.display='none';$('camPlay').style.display='flex';$('camOffText').style.display='block';$('camOffText').textContent=camAvail?t('cam_off'):t('cam_unavail');$('camErr').style.display='none';
 }
 }
-var camBlobUrl=null,camLastSize=0,camStaleCount=0,camDynamicUrl=null;
+var camDynamicUrl=null;
 function pollCam(){
-var url=camDynamicUrl?camDynamicUrl+'?_t='+Date.now():'/api/bridge/cam_snapshot?_t='+Date.now();
+var sep=camDynamicUrl&&camDynamicUrl.indexOf('?')>=0?'&':'?';
+var url=camDynamicUrl?camDynamicUrl+sep+'_t='+Date.now():'/api/bridge/cam_snapshot?_t='+Date.now();
 var img=new Image();
 img.onload=function(){
-if(camBlobUrl)URL.revokeObjectURL(camBlobUrl);
-camBlobUrl=url;
 $('camImg').src=url;
 $('camImg').style.display='block';
 camFrameOk();
@@ -72,8 +71,6 @@ img.onerror=function(){
 var img2=new Image();
 var url2='/server/files/camera/monitor.jpg?_t='+Date.now();
 img2.onload=function(){
-if(camBlobUrl)URL.revokeObjectURL(camBlobUrl);
-camBlobUrl=url2;
 $('camImg').src=url2;
 $('camImg').style.display='block';
 camFrameOk();
@@ -90,15 +87,21 @@ function showCamErr(msg,hint){$('camPlay').style.display='none';$('camOffText').
 function selTool(i,el){selToolIdx=i;setTimeout(function(){if(typeof updToolheadPanel==='function')updToolheadPanel();},0);document.querySelectorAll('.temp-item').forEach(function(t){t.classList.remove('active')});$('tItem'+i).classList.add('active');if(el){el.parentElement.querySelectorAll('.tool-tab').forEach(function(t){t.classList.remove('active')});el.classList.add('active');}}
 function setStep(v,el){step=v;if(el){el.parentElement.querySelectorAll('.step-tab').forEach(function(t){t.classList.remove('active')});el.classList.add('active');}}
 // Same speeds as Snapmaker Orca's device panel: XY F3600, Z F1800
-function move(a,d){gcode('G91\nG1 '+a+(step*d).toFixed(1)+(a==='Z'?' F1800':' F3600')+'\nG90');}
-function homeAll(){gcode('G28');}
+function move(a,d){
+if(typeof dxIsPrinting==='function'&&dxIsPrinting()){if(typeof dxToast==='function')dxToast('Not available while printing');return;}
+gcode('G91\nG1 '+a+(step*d).toFixed(1)+(a==='Z'?' F1800':' F3600')+'\nG90');
+}
+function homeAll(){
+if(typeof dxIsPrinting==='function'&&dxIsPrinting()){if(typeof dxToast==='function')dxToast('Not available while printing');return;}
+gcode('G28');
+}
 function setToolTemp(i){var v=parseInt($('t'+i+'Set').value);if(isNaN(v))return;rpcCall("printer.control.extruder_temp",{temp:v,index:i});}
 function setBedTemp(){var v=parseInt($('bedSet').value);if(isNaN(v))return;rpcCall("printer.control.bed_temp",{temp:v});}
 function setLight(on){rpcCall("printer.control.led",{name:"cavity_led",white:on?1:0,red:on?1:0,green:on?1:0,blue:on?1:0});}
 function setFan(name,pct){if(name==='fan'){rpcCall("printer.control.main_fan",{speed:pct});}else{rpcCall("printer.control.generic_fan",{name:name.replace('fan_generic ',''),speed:pct});}}
 function setSpeed(pct){rpcCall("printer.control.print_speed",{percentage:pct});$('speedVal').textContent=pct+'%';document.querySelectorAll('[data-speed]').forEach(function(btn){btn.classList.remove('active');if(parseInt(btn.dataset.speed)===pct)btn.classList.add('active');});}
-var _fanSliderTimer=null;
-function onFanSlider(name,val){val=parseInt(val);if(name==='fan'){$('fan1Val').textContent=val+'%';}else{$('fan2Val').textContent=val+'%';}if(_fanSliderTimer)clearTimeout(_fanSliderTimer);_fanSliderTimer=setTimeout(function(){setFan(name,val);},150);}
+var _fanSliderTimers={};
+function onFanSlider(name,val){val=parseInt(val);if(name==='fan'){$('fan1Val').textContent=val+'%';}else{$('fan2Val').textContent=val+'%';}if(_fanSliderTimers[name])clearTimeout(_fanSliderTimers[name]);_fanSliderTimers[name]=setTimeout(function(){setFan(name,val);},150);}
 var ACTION_CODE_MAP={1:'st_homing2',2:'st_pei_detect',128:'st_resuming',129:'st_paused',130:'st_resuming2',131:'st_auto_reload',132:'st_check_tool',133:'st_auto_load2',134:'st_preextrude',135:'st_auto_unload',136:'st_bed_detect',192:'st_clean_nozzle',193:'st_clean_nozzle',194:'st_clean_nozzle',195:'st_clean_nozzle',196:'st_cal_toolhead',197:'st_cal_toolhead',198:'st_cal_toolhead',199:'st_cal_toolhead',200:'st_wiping',201:'st_cool_nozzle',256:'st_leveling',320:'st_cal_flow',321:'st_cal_flow',322:'st_cal_flow',323:'st_cal_flow',384:'st_cal_vib',512:'st_reset_pos',513:'st_sample_height',514:'st_adjust_wheels',515:'st_recheck',576:'st_auto_load',640:'st_unloading',704:'st_manual_load',768:'st_extruder_dock_cal',769:'st_check_park',770:'st_check_pick',832:'st_homing'};
 var MAIN_STATE_MAP={0:'idle',1:'st_working',2:'st_xyz_cal',3:'st_bed_cal',4:'st_flow_cal',5:'st_vib_cal',6:'st_updating',7:'error',8:'st_spring',9:'st_auto_load',10:'st_unloading',11:'st_manual_load',12:'st_dock_cal',13:'st_homing',14:'st_offline'};
 function getDeviceStatus(){

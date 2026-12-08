@@ -5,7 +5,7 @@ const filamentSync = require("../filament_sync");
 const { log } = require("../lib/log");
 const { moonrakerFetch } = require("../lib/printer");
 
-const { sendJsonp } = require("../lib/http");
+const { requireLocal, sendJsonp } = require("../lib/http");
 
 const router = express.Router();
 
@@ -31,6 +31,7 @@ router.get("/api/bridge/filament_sync/preview.js", async (req, res) => {
 });
 
 router.get("/api/bridge/filament_sync/apply.js", async (req, res) => {
+  if (!requireLocal(req, res, "Syncing filaments to BambuStudio")) return;
   try {
     const result = await bambuFilamentSync.request(await loadedFilamentPlan());
     sendJsonp(req, res, { ok: true, ...result });
@@ -40,9 +41,9 @@ router.get("/api/bridge/filament_sync/apply.js", async (req, res) => {
 });
 
 router.get("/api/bridge/filament_sync/cancel.js", (req, res) => {
+  if (!requireLocal(req, res, "Cancelling filament sync")) return;
   bambuFilamentSync.cancel();
-  res.type("application/javascript");
-  res.send(`${req.query.cb || "callback"}(${JSON.stringify({ ok: true })});`);
+  sendJsonp(req, res, { ok: true });
 });
 
 // ─── Spoolman Endpoints ───

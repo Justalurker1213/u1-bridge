@@ -25,13 +25,13 @@ describe("isAllowedHost — DNS rebinding guard", () => {
       assert.equal(isAllowedHost(h), true, h);
     }
   });
-  it("allows Tailscale and LAN names", () => {
-    assert.equal(isAllowedHost("home-pc.tail1234.ts.net"), true);
+  it("allows LAN and machine names", () => {
     assert.equal(isAllowedHost("desktop.local:13628"), true);
     assert.equal(isAllowedHost(`${os.hostname()}:13628`), true);
   });
-  it("rejects an arbitrary public domain", () => {
+  it("rejects arbitrary public domains including .ts.net unless explicitly allowed", () => {
     assert.equal(isAllowedHost("evil.example.com:13628"), false);
+    assert.equal(isAllowedHost("home-pc.tail1234.ts.net"), false);
   });
   it("honours allowedHosts and the * escape hatch", () => {
     assert.equal(isAllowedHost("bridge.mydomain.com", ["bridge.mydomain.com"]), true);
@@ -46,11 +46,14 @@ describe("isCrossSiteRequest — CSRF guard", () => {
   it("allows same-origin WebUI requests", () => {
     assert.equal(isCrossSiteRequest({ host: "127.0.0.1:13628", origin: "http://127.0.0.1:13628", "sec-fetch-site": "same-origin" }), false);
   });
-  it("blocks Sec-Fetch-Site: cross-site (e.g. <script> from another site)", () => {
+  it("blocks Sec-Fetch-Site: cross-site and same-site (e.g. another port on localhost)", () => {
     assert.equal(isCrossSiteRequest({ host: "127.0.0.1:13628", "sec-fetch-site": "cross-site" }), true);
+    assert.equal(isCrossSiteRequest({ host: "127.0.0.1:13628", "sec-fetch-site": "same-site" }), true);
   });
-  it("blocks a mismatched Origin when Fetch Metadata is missing", () => {
+  it("blocks a mismatched Origin including another port on localhost", () => {
     assert.equal(isCrossSiteRequest({ host: "127.0.0.1:13628", origin: "https://evil.example.com" }), true);
+    assert.equal(isCrossSiteRequest({ host: "127.0.0.1:13628", origin: "http://127.0.0.1:3000" }), true);
+    assert.equal(isCrossSiteRequest({ host: "localhost:13628", origin: "http://localhost:8080" }), true);
   });
   it("blocks the null origin", () => {
     assert.equal(isCrossSiteRequest({ host: "127.0.0.1:13628", origin: "null" }), true);

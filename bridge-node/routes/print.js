@@ -96,33 +96,33 @@ async function handleUploadWithConfirm(req, res) {
       return res.status(400).json({ error: "no_file_field" });
     }
 
+    const originalFilename = file.originalFilename || "upload.gcode";
     const printFlag = String(fields.print?.[0] || "false").toLowerCase() === "true";
-    log("INFO", `Upload file: ${file.originalFilename}, print_flag=${printFlag}`);
-    upload.update({ stage: "processing", filename: file.originalFilename, print: printFlag });
+    log("INFO", `Upload file: ${originalFilename}, print_flag=${printFlag}`);
+    upload.update({ stage: "processing", filename: originalFilename, print: printFlag });
 
     let fileContent = fs.readFileSync(file.filepath);
-    const isGcode = /\.gcode$/i.test(file.originalFilename);
+    const isGcode = /\.gcode$/i.test(originalFilename);
     if (isGcode) {
       const patched = patchGcodeLayout(fileContent.toString("utf-8"));
       if (patched) {
         fileContent = Buffer.from(patched, "utf-8");
-        log("INFO", `G-code layout patched: CONFIG_BLOCK moved to end for ${file.originalFilename}`);
+        log("INFO", `G-code layout patched: CONFIG_BLOCK moved to end for ${originalFilename}`);
       }
     }
     const FD = require("form-data");
     // No timeout for uploads: file size × network speed is uncontrollable.
     // Moonraker offline → TCP fails fast; Moonraker slow → must wait for large files.
     // Fixed timeout caused regression on large G-code (traps.md #148).
-    // v5.47.0: retry once on transient network errors (cross-Tailscale
-    // cascade makes ECONNRESET/ETIMEDOUT plausible); a form-data stream can
-    // only be consumed once, so the body is rebuilt per attempt. Moonraker
-    // upload is idempotent (same filename overwrites), so a retry is safe.
+    // Retry once on transient network errors; a form-data stream can only be
+    // consumed once, so the body is rebuilt per attempt. Moonraker upload is
+    // idempotent (same filename overwrites), so a retry is safe.
     const uploadUrl = `${getBaseUrl()}/server/files/upload`;
     upload.update({ stage: "uploading", received: 0, total: fileContent.length });
     const buildUpload = () => {
       const formData = new FD();
       const body = progressStream(fileContent, (sent, total) => upload.update({ received: sent, total }));
-      formData.append("file", body, { filename: file.originalFilename, knownLength: fileContent.length });
+      formData.append("file", body, { filename: originalFilename, knownLength: fileContent.length });
       return { formData, headers: { ...moonrakerHeaders(), ...formData.getHeaders() } };
     };
     let uploadResp;
@@ -139,11 +139,13 @@ async function handleUploadWithConfirm(req, res) {
       }
     }
 
-    const respData = await uploadResp.json();
+    const respText = await uploadResp.text();
+    let respData;
+    try { respData = respText ? JSON.parse(respText) : {}; } catch (_) { respData = { error: respText.slice(0, 200) }; }
     log("INFO", `Moonraker upload: status=${uploadResp.status}`);
 
     if (uploadResp.status === 200 || uploadResp.status === 201) {
-      const uploadedPath = respData?.result?.item?.path || file.originalFilename || "";
+      const uploadedPath = respData?.result?.item?.path || originalFilename;
       log("INFO", `Uploaded: ${uploadedPath}, print_flag=${printFlag}`);
       upload.finish("done", { path: uploadedPath, received: fileContent.length, total: fileContent.length });
       if (isGcode) cacheGcode(uploadedPath, fileContent);
@@ -161,16 +163,12 @@ async function handleUploadWithConfirm(req, res) {
         pending.file = uploadedPath;
         notifyWebui("pending_print", { filename: uploadedPath });
 
-        // Confirmation happens in the Device tab's Confirm Print dialog (this
-        // computer's or a remote one's): the pending print is announced to every
-        // WebUI client and the first to confirm starts it. Requests proxied by
-        // `tailscale serve` carry X-Forwarded-For with the real client (traps.md #155).
         const xff = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
         log("INFO", `Pending print ${uploadedPath} from ${isLocalRequest(req) ? "this computer" : xff || req.socket.remoteAddress}, awaiting confirmation in the Device tab`);
       }
 
       return res.status(uploadResp.status).json({
-        files: [{ name: file.originalFilename, path: uploadedPath, origin: "local" }],
+        files: [{ name: originalFilename, path: uploadedPath, origin: "local" }],
         done: 1,
       });
     }

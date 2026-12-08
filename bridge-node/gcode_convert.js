@@ -77,7 +77,7 @@ function listGcodeFiles() {
       // Look for gcode files directly in subdirectories
       try {
         for (const f of fs.readdirSync(subDir)) {
-          if (f.toLowerCase().endsWith(".gcode")) dirs.push(subDir);
+          if (f.toLowerCase().endsWith(".gcode")) { dirs.push(subDir); break; }
         }
       } catch (_) {}
     }
@@ -116,7 +116,7 @@ function listGcodeFiles() {
 }
 
 function saveGcodeFile(filename, buffer) {
-  const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const safeName = String(filename || "upload.gcode").replace(/[^a-zA-Z0-9._-]/g, "_");
   const uniqueName = `uploaded_${Date.now()}_${safeName}`;
   const filePath = path.join(GCODE_DIR, uniqueName);
   fs.writeFileSync(filePath, buffer);
@@ -212,10 +212,10 @@ function convertGcodeContent(content) {
   // Get primary temperatures: use the highest hotend temp (actual print temp, not preheat)
   // BambuStudio EXEC block has M104 S140 (preheat), actual M109 S220 is in the print body
   const primaryHotendTemp = hotendTemps.length > 0
-    ? Math.max(...hotendTemps.map(t => t.temp))
+    ? hotendTemps.reduce((max, t) => (t.temp > max ? t.temp : max), 0)
     : 200;
   const primaryBedTemp = bedTemps.length > 0
-    ? Math.max(...bedTemps)
+    ? bedTemps.reduce((max, t) => (t > max ? t : max), 0)
     : 60;
 
   // Find total layers from body
@@ -227,7 +227,7 @@ function convertGcodeContent(content) {
   const tMatches = printBody.matchAll(/^T(\d+)/gm);
   for (const m of tMatches) toolChanges.add(parseInt(m[1]));
   toolChanges.add(firstTool);
-  const usedTools = [...toolChanges].sort();
+  const usedTools = [...toolChanges].sort((a, b) => a - b);
 
   log("INFO", `G-code convert: hotend=${primaryHotendTemp}°C bed=${primaryBedTemp}°C firstTool=T${firstTool} layers=${totalLayers} tools=[${usedTools.join(',')}]`);
 
@@ -365,7 +365,7 @@ function convertGcodeContent(content) {
       // Skip BambuStudio-specific commands now handled by PRINT_START
       if (/^M10[49]\s/.test(trimmed) && !trimmed.includes("S0")) continue; // M104/M109 temp set (keep S0/off)
       if (/^M1[49]0\s/.test(trimmed)) continue; // M140/M190 bed temp
-      if (/^T\d\s*$/.test(trimmed)) continue;    // Tool changes
+      if (/^T\d+\s*$/.test(trimmed)) continue;    // Tool changes
       if (/^G28\b/.test(trimmed)) continue;       // Home
       if (/^M106\s/.test(trimmed) && !trimmed.includes("P2") && !trimmed.includes("P3")) continue; // Main fan
       if (/^M106 P[23]\s/.test(trimmed)) continue; // Aux fans

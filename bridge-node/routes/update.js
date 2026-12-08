@@ -18,11 +18,14 @@ const router = express.Router();
 function launchUpdateHelper(plan) {
   return new Promise((resolve, reject) => {
     if (plan.platform === "win32") {
+      if (!/^\d+\.\d+\.\d+$/.test(String(plan.version || ""))) {
+        return reject(new Error(`Invalid update version: ${plan.version}`));
+      }
       // Elevated (UAC) because the profiles and Bridge live under Program Files.
       // Start-Process returns once the prompt is answered and throws if declined.
       const q = (v) => `"${v}"`; // paths can't contain double quotes on Windows
       const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", q(plan.helper),
-        "-PkgDir", q(plan.pkgDir), "-StatusFile", q(plan.statusFile), "-Version", plan.version];
+        "-PkgDir", q(plan.pkgDir), "-StatusFile", q(plan.statusFile), "-Version", q(plan.version)];
       if (plan.bambuDir) args.push("-BambuDir", q(plan.bambuDir));
       const argList = args.join(" ").replace(/'/g, "''");
       const script = `try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList '${argList}' -ErrorAction Stop; exit 0 } ` +

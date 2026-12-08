@@ -308,38 +308,34 @@ $pPrinter = New-Page; $pages += $pPrinter
 Add-Label $pPrinter "How should the Bridge reach your Snapmaker U1?" 24 14 600 0 $null $true | Out-Null
 $rbSearch = Add-Radio $pPrinter "Find it on my network" 24 40
 $rbIp = Add-Radio $pPrinter "Enter its IP address" 24 64
-$rbRemote = Add-Radio $pPrinter "Connect through my home Bridge over Tailscale (this PC is away from home)" 24 88
-$rbAuto = Add-Radio $pPrinter "Decide later (the Bridge looks for the printer when it starts)" 24 112
+$rbAuto = Add-Radio $pPrinter "Decide later (the Bridge looks for the printer when it starts)" 24 88
 
-$btnScan = Add-PageButton $pPrinter "Search" 44 142 90
+$btnScan = Add-PageButton $pPrinter "Search" 44 122 90
 $lstPrinters = New-Object System.Windows.Forms.ListBox
-$lstPrinters.Location = New-Object System.Drawing.Point(142, 142); $lstPrinters.Size = New-Object System.Drawing.Size(490, 52)
+$lstPrinters.Location = New-Object System.Drawing.Point(142, 122); $lstPrinters.Size = New-Object System.Drawing.Size(490, 52)
 $pPrinter.Controls.Add($lstPrinters)
-$lblIp = Add-Label $pPrinter "Printer IP" 44 206 90
-$txtIp = Add-TextBox $pPrinter 142 203 170
-$lblPort = Add-Label $pPrinter "Port" 326 206 40
-$txtPort = Add-TextBox $pPrinter 366 203 60 "80"
-$lblKey = Add-Label $pPrinter "API key" 44 238 90
-$txtKey = Add-TextBox $pPrinter 142 235 284
-$lblKeyHint = Add-Label $pPrinter "Only if the printer asks for one" 436 238 200 0 $gray
-$lblUrl = Add-Label $pPrinter "Home Bridge URL" 44 206 100
-$txtUrl = Add-TextBox $pPrinter 152 203 480
-$lblUrlHint = Add-Label $pPrinter "e.g. https://home-pc.tailxxxx.ts.net  -  on the home PC run: tailscale serve --bg http://127.0.0.1:13628" 44 232 590 0 $gray
-$btnTestPrinter = Add-PageButton $pPrinter "Test connection" 44 280 120
-$lblPrinterStatus = Add-Label $pPrinter "" 176 285 450 40
-Add-Label $pPrinter "Tip: the U1 shows its IP address under Settings > Network on its touchscreen." 24 340 600 0 $gray | Out-Null
+$lblIp = Add-Label $pPrinter "Printer IP" 44 186 90
+$txtIp = Add-TextBox $pPrinter 142 183 170
+$lblPort = Add-Label $pPrinter "Port" 326 186 40
+$txtPort = Add-TextBox $pPrinter 366 183 60 "80"
+$lblKey = Add-Label $pPrinter "API key" 44 218 90
+$txtKey = Add-TextBox $pPrinter 142 215 284
+$lblKeyHint = Add-Label $pPrinter "Only if the printer asks for one" 436 218 200 0 $gray
+$btnTestPrinter = Add-PageButton $pPrinter "Test connection" 44 260 120
+$lblPrinterStatus = Add-Label $pPrinter "" 176 265 450 40
+Add-Label $pPrinter "Tip: the U1 shows its IP address under Settings > Network on its touchscreen." 24 330 600 0 $gray | Out-Null
 
 function Update-PrinterMode {
-    $search = $rbSearch.Checked; $ip = $rbIp.Checked; $remote = $rbRemote.Checked
+    $search = $rbSearch.Checked; $ip = $rbIp.Checked
     $btnScan.Visible = $search; $lstPrinters.Visible = $search
     foreach ($c in @($lblIp, $txtIp, $lblPort, $txtPort, $lblKey, $txtKey, $lblKeyHint)) { $c.Visible = ($search -or $ip) }
-    foreach ($c in @($lblUrl, $txtUrl, $lblUrlHint)) { $c.Visible = $remote }
     $btnTestPrinter.Visible = -not $rbAuto.Checked
     $lblPrinterStatus.Text = ""
 }
-foreach ($rb in @($rbSearch, $rbIp, $rbRemote, $rbAuto)) { $rb.Add_CheckedChanged({ Update-PrinterMode }) }
+foreach ($rb in @($rbSearch, $rbIp, $rbAuto)) { $rb.Add_CheckedChanged({ Update-PrinterMode }) }
 
 $btnScan.Add_Click({
+    if ($state.Job) { return }
     $btnScan.Enabled = $false; $lstPrinters.Items.Clear(); $lstPrinters.Items.Add("Searching for 5 seconds...") | Out-Null
     Start-NodeHelper @("--scan") {
         param($r)
@@ -360,26 +356,20 @@ $lstPrinters.Add_SelectedIndexChanged({
 })
 
 $btnTestPrinter.Add_Click({
+    if ($state.Job) {
+        $lblPrinterStatus.ForeColor = $orange; $lblPrinterStatus.Text = "Still busy - wait a moment and try again."
+        return
+    }
     $lblPrinterStatus.ForeColor = $gray; $lblPrinterStatus.Text = "Testing..."
-    if ($rbRemote.Checked) {
-        $url = $txtUrl.Text.Trim().TrimEnd('/')
-        if ($url -and $url -notmatch '^https?://') { $url = "https://$url"; $txtUrl.Text = $url }
-        Start-NodeHelper @("--test-bridge", $url) {
-            param($r)
-            if ($r -and $r.ok) { $lblPrinterStatus.ForeColor = $green; $lblPrinterStatus.Text = "Reachable." }
-            else { $lblPrinterStatus.ForeColor = $red; $lblPrinterStatus.Text = "Not reachable. Check Tailscale is connected on both PCs and the URL is right." }
-        }
-    } else {
-        Start-NodeHelper @("--test-printer", $txtIp.Text.Trim(), $txtPort.Text.Trim(), $txtKey.Text.Trim()) {
-            param($r)
-            if ($r -and $r.ok) {
-                $lblPrinterStatus.ForeColor = $green; $lblPrinterStatus.Text = "Connected to the printer."
-            } elseif ($r -and $r.auth) {
-                $lblPrinterStatus.ForeColor = $orange; $lblPrinterStatus.Text = "The printer wants an API key - enter it above and test again."
-            } else {
-                $err = if ($r) { $r.error } else { "no answer" }
-                $lblPrinterStatus.ForeColor = $red; $lblPrinterStatus.Text = "Couldn't connect ($err)."
-            }
+    Start-NodeHelper @("--test-printer", $txtIp.Text.Trim(), $txtPort.Text.Trim(), $txtKey.Text.Trim()) {
+        param($r)
+        if ($r -and $r.ok) {
+            $lblPrinterStatus.ForeColor = $green; $lblPrinterStatus.Text = "Connected to the printer."
+        } elseif ($r -and $r.auth) {
+            $lblPrinterStatus.ForeColor = $orange; $lblPrinterStatus.Text = "The printer wants an API key - enter it above and test again."
+        } else {
+            $err = if ($r) { $r.error } else { "no answer" }
+            $lblPrinterStatus.ForeColor = $red; $lblPrinterStatus.Text = "Couldn't connect ($err)."
         }
     }
 })
@@ -421,6 +411,10 @@ function Update-SpoolEnabled {
 }
 $chkSpool.Add_CheckedChanged({ Update-SpoolEnabled })
 $btnSpTest.Add_Click({
+    if ($state.Job) {
+        $lblSpStatus.ForeColor = $orange; $lblSpStatus.Text = "Still busy - wait a moment and try again."
+        return
+    }
     $url = $txtSpUrl.Text.Trim().TrimEnd('/')
     if ($url -and $url -notmatch '^https?://') { $url = "http://$url"; $txtSpUrl.Text = $url }
     $lblSpStatus.ForeColor = $gray; $lblSpStatus.Text = "Connecting..."
@@ -441,26 +435,19 @@ $btnSpTest.Add_Click({
 
 # ---- Page 5: Finish -------------------------------------------------------------
 $pFinish = New-Page; $pages += $pFinish
-Add-Label $pFinish "Who can open the Bridge?" 24 16 600 0 $null $true | Out-Null
-$rbLocal = Add-Radio $pFinish "Only this computer (recommended)" 24 40
-$rbTailnet = Add-Radio $pFinish "This computer and my Tailscale devices (to print from away)" 24 64
-$rbAll = Add-Radio $pFinish "Any device on my network (not recommended - there is no password)" 24 88
-$chkOpen = Add-Check $pFinish "Open the Bridge page in my browser when I click Finish" 24 136 $true
-$lblSummary = Add-Label $pFinish "" 24 176 610 150 $gray
+$chkOpen = Add-Check $pFinish "Open the Bridge page in my browser when I click Finish" 24 24 $true
+$lblSummary = Add-Label $pFinish "" 24 68 610 180 $gray
 $lblFinishStatus = Add-Label $pFinish "" 24 330 610 30
 
 function Get-Settings {
     $s = @{}
-    if ($rbRemote.Checked) {
-        $s.upstream = $txtUrl.Text.Trim().TrimEnd('/')
-    } elseif ($rbSearch.Checked -or $rbIp.Checked) {
+    if ($rbSearch.Checked -or $rbIp.Checked) {
         if ($txtIp.Text.Trim()) {
             $port = 0; [int]::TryParse($txtPort.Text.Trim(), [ref]$port) | Out-Null
             if ($port -le 0) { $port = 80 }
-            $s.host = $txtIp.Text.Trim(); $s.port = $port; $s.apikey = $txtKey.Text.Trim(); $s.upstream = ""
+            $s.host = $txtIp.Text.Trim(); $s.port = $port; $s.apikey = $txtKey.Text.Trim()
         }
     }
-    $s.bind = if ($rbTailnet.Checked) { "tailnet" } elseif ($rbAll.Checked) { "0.0.0.0" } else { "127.0.0.1" }
     $tools = @{}
     for ($i = 0; $i -lt 4; $i++) {
         $idx = $spCombos[$i].SelectedIndex
@@ -475,13 +462,12 @@ function Get-Settings {
 
 function Update-Summary {
     $s = Get-Settings
-    $printer = if ($s.upstream) { "through $($s.upstream)" } elseif ($s.host) { "$($s.host):$($s.port)" } else { "found automatically when the Bridge starts" }
+    $printer = if ($s.host) { "$($s.host):$($s.port)" } else { "found automatically when the Bridge starts" }
     $spool = if ($s.spoolman.enabled) { "on ($($s.spoolman.url))" } else { "off" }
     $auto = if ($chkAutoStart.Checked) { "yes" } else { "no" }
     $lblSummary.Text = "Summary`r`n   Printer:  $printer`r`n   Spoolman:  $spool`r`n   Start at login:  $auto`r`n`r`n" +
         "You can change any of this later with configure.bat, or from the gear icon and the Spools page in the Bridge."
 }
-foreach ($rb in @($rbLocal, $rbTailnet, $rbAll)) { $rb.Add_CheckedChanged({ Update-Summary }) }
 
 function Save-AndFinish {
     $btnNext.Enabled = $false; $btnBack.Enabled = $false
@@ -501,7 +487,8 @@ function Save-AndFinish {
         $vbs = "$env:APPDATA\BambuStudio-Bridge\start-hidden.vbs"
         $running = $false
         if (Test-Path $vbs) { $running = Start-BridgeAndWait -VbsPath $vbs -BambuDir $state.BambuDir -StopExistingFirst }
-        if ($chkOpen.Checked) { Start-Process "http://127.0.0.1:13628/" }
+        # Launch via explorer.exe so the browser runs under the normal user token, not elevated
+        if ($chkOpen.Checked) { Start-Process "explorer.exe" "http://127.0.0.1:13628/" }
         if ($running) {
             [System.Windows.Forms.MessageBox]::Show($form, "All set! Start BambuStudio, add the printer (Snapmaker > Snapmaker U1) and slice away.", "Setup complete", "OK", "Information") | Out-Null
         } else {
@@ -518,7 +505,7 @@ $headings = @(
     @("Installing", "This takes a minute or two"),
     @("Connect your printer", "How the Bridge talks to your Snapmaker U1"),
     @("Spoolman (optional)", "Keep track of how much filament is left on each spool"),
-    @("Almost done", "Remote access and a final check")
+    @("Almost done", "Review your settings and finish")
 )
 $script:pageIndex = 0
 function Show-Page([int]$i) {
@@ -547,7 +534,6 @@ $btnNext.Add_Click({
         }
         3 {
             if ($rbIp.Checked -and -not $txtIp.Text.Trim()) { $lblPrinterStatus.ForeColor = $red; $lblPrinterStatus.Text = "Enter the printer's IP address."; return }
-            if ($rbRemote.Checked -and -not $txtUrl.Text.Trim()) { $lblPrinterStatus.ForeColor = $red; $lblPrinterStatus.Text = "Enter your home Bridge URL."; return }
             Show-Page 4
         }
         4 {
@@ -595,15 +581,13 @@ function Load-ExistingSettings {
         $state.Config = $cfg
         $rbSearch.Checked = $true
         if ($cfg) {
-            if ($cfg.upstream) { $rbRemote.Checked = $true; $txtUrl.Text = $cfg.upstream }
-            elseif ($cfg.host) { $rbIp.Checked = $true; $txtIp.Text = $cfg.host; if ($cfg.port) { $txtPort.Text = [string]$cfg.port }; if ($cfg.apikey) { $txtKey.Text = $cfg.apikey } }
-            switch ($cfg.bind) { "tailnet" { $rbTailnet.Checked = $true } "0.0.0.0" { $rbAll.Checked = $true } default { $rbLocal.Checked = $true } }
+            if ($cfg.host) { $rbIp.Checked = $true; $txtIp.Text = $cfg.host; if ($cfg.port) { $txtPort.Text = [string]$cfg.port }; if ($cfg.apikey) { $txtKey.Text = $cfg.apikey } }
             if ($cfg.spoolman) {
                 $chkSpool.Checked = [bool]$cfg.spoolman.enabled
                 if ($cfg.spoolman.url) { $txtSpUrl.Text = $cfg.spoolman.url }
                 if ($cfg.spoolman.autoTrack -eq $false) { $chkAutoTrack.Checked = $false }
             }
-        } else { $rbLocal.Checked = $true }
+        }
         Update-PrinterMode; Update-SpoolEnabled
         if ($chkSpool.Checked -and $txtSpUrl.Text) { $btnSpTest.PerformClick() }
     }
@@ -612,7 +596,7 @@ function Load-ExistingSettings {
 # ---- Start ----------------------------------------------------------------------
 $detected = Get-BambuStudioDirCandidates | Where-Object { Test-BambuDirValid $_ } | Select-Object -First 1
 if ($detected) { $txtBambu.Text = $detected }
-$rbSearch.Checked = $true; $rbLocal.Checked = $true
+$rbSearch.Checked = $true
 Update-PrinterMode; Set-SpoolCombos @() $null; Update-SpoolEnabled
 $timer.Start()
 Show-Page 0

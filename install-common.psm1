@@ -1,4 +1,4 @@
-# install-common.psm1 - Shared functions for install.ps1 (also used by reinstall.bat via -Reinstall), configure.ps1 and uninstall.ps1
+﻿# install-common.psm1 - Shared functions for install.ps1 (also used by reinstall.bat via -Reinstall), configure.ps1 and uninstall.ps1
 # U1 Bridge v1.1.0
 #
 # Convention: functions that originally did `exit 1` now `throw` after printing the
@@ -38,7 +38,7 @@ function Set-ConsoleUtf8 {
 # 2. Assert-BambuStudioNotRunning - refuse to run while BambuStudio is open
 # ==============================================================================
 function Assert-BambuStudioNotRunning {
-    $bambuProcess = Get-Process -Name "bambustudio" -ErrorAction SilentlyContinue
+    $bambuProcess = Get-Process -Name "bambu-studio", "bambustudio" -ErrorAction SilentlyContinue
     if ($bambuProcess) {
         Write-Host "  [!] BambuStudio is running. Please close it first." -ForegroundColor Red
         Wait-ForUser
@@ -183,7 +183,13 @@ function Clean-SnapmakerConfFile {
     $confPath = $ConfPath
     try {
         $confRaw = [System.IO.File]::ReadAllText($confPath, [System.Text.UTF8Encoding]::new($false))
-        $conf = $confRaw | ConvertFrom-Json
+        # BambuStudio (Windows) appends "# MD5 checksum <HEX>" after the JSON object
+        $lastBrace = $confRaw.LastIndexOf("}")
+        if ($lastBrace -lt 0) { throw "BambuStudio.conf is not valid JSON" }
+        $jsonPart = $confRaw.Substring(0, $lastBrace + 1)
+        $trailer = $confRaw.Substring($lastBrace + 1)
+        $hadChecksum = ($trailer -match '# MD5 checksum')
+        $conf = $jsonPart | ConvertFrom-Json
         $changed = $false
 
         if ($conf.filaments) {
@@ -212,7 +218,18 @@ function Clean-SnapmakerConfFile {
         if ($changed) {
             Copy-Item $confPath "$confPath.bak" -Force
             $jsonOutput = $conf | ConvertTo-Json -Depth 10
-            [System.IO.File]::WriteAllText($confPath, $jsonOutput, [System.Text.UTF8Encoding]::new($false))
+            $finalText = $jsonOutput + "`n"
+            if ($hadChecksum) {
+                $md5 = [System.Security.Cryptography.MD5]::Create()
+                try {
+                    $hashBytes = $md5.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($jsonOutput))
+                    $hex = -join ($hashBytes | ForEach-Object { $_.ToString("X2") })
+                    $finalText += "# MD5 checksum $hex`n"
+                } finally {
+                    $md5.Dispose()
+                }
+            }
+            [System.IO.File]::WriteAllText($confPath, $finalText, [System.Text.UTF8Encoding]::new($false))
             return "Cleaned"
         } else {
             return "NoChange"
@@ -221,6 +238,7 @@ function Clean-SnapmakerConfFile {
         Write-Host "  [!] Failed to parse BambuStudio.conf: $_" -ForegroundColor Yellow
         Write-Host "  Falling back to regex-based cleanup..." -ForegroundColor Yellow
         try {
+            Copy-Item $confPath "$confPath.bak" -Force
             $confContent = [System.IO.File]::ReadAllText($confPath, [System.Text.UTF8Encoding]::new($false))
             $confContent = $confContent -replace '(?m)^\s*"[^"]*@U1"\s*,?\s*$', ''
             $confContent = $confContent -replace '(?m)^\s*"Snapmaker (PLA|PLA Basic|PLA Matte|PLA Silk|PLA SnapSpeed|PLA-CF|PETG|PETG HF|ABS|TPU|TPU 90A|TPU 95A HF)[^"]*"\s*,?\s*$', ''
@@ -265,10 +283,12 @@ function Stop-BridgeProcess {
             }
         }
     } elseif ($IncludeNodeProcess) {
-        $bridgeProc = Get-Process -Name "node" -ErrorAction SilentlyContinue
-        if ($bridgeProc) {
-            foreach ($bp in $bridgeProc) { try { Stop-Process -Id $bp.Id -Force -ErrorAction SilentlyContinue } catch {} }
-            Write-Host "  Stopped node process(es)" -ForegroundColor DarkGray
+        # Only stop node.exe processes actually running this Bridge's server.js
+        $bridgeProcs = Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -and $_.CommandLine -match 'bridge[\\/]server\.js' }
+        if ($bridgeProcs) {
+            foreach ($bp in $bridgeProcs) { try { Stop-Process -Id $bp.ProcessId -Force -ErrorAction SilentlyContinue } catch {} }
+            Write-Host "  Stopped Bridge node process(es)" -ForegroundColor DarkGray
             return $true
         }
     }
@@ -367,7 +387,7 @@ function Resolve-NodePath {
             Write-Host "  Downloading Node.js LTS..." -ForegroundColor White
             $nodeMsi = "$env:TEMP\node-lts.msi"
             try {
-                Invoke-WebRequest -Uri "https://nodejs.org/dist/latest-v22.x/" -UseBasicParsing -TimeoutSec 10 | Out-Null
+                [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
                 $latestUrl = "https://nodejs.org/dist/latest-v22.x/"
                 $page = Invoke-WebRequest -Uri $latestUrl -UseBasicParsing -TimeoutSec 15
                 $msiMatch = [regex]::Match($page.Content, 'node-v22\.\d+\.\d+-x64\.msi')
@@ -386,6 +406,7 @@ function Resolve-NodePath {
                     Write-Host "  Signature OK ($($sig.SignerCertificate.GetNameInfo('SimpleName', $false)))" -ForegroundColor DarkGray
                     Write-Host "  Launching Node.js installer..." -ForegroundColor White
                     Start-Process msiexec.exe -ArgumentList "/i", "`"$nodeMsi`"", "/qn", "/norestart" -Verb RunAs -Wait
+                    Remove-Item $nodeMsi -Force -ErrorAction SilentlyContinue
                     $nodeExe2 = Get-Command node -ErrorAction SilentlyContinue
                     if ($nodeExe2) {
                         $nodePath = $nodeExe2.Source
@@ -532,7 +553,14 @@ function Start-BridgeAndWait {
         Stop-BridgeProcess | Out-Null
     }
     try {
-        Start-Process "wscript.exe" -ArgumentList "`"$VbsPath`""
+        # When running elevated (installer / self-update), launch via explorer.exe so
+        # the Bridge runs under the user's normal (non-admin) token instead of as Administrator.
+        $isAdmin = (New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        if ($isAdmin) {
+            Start-Process "explorer.exe" -ArgumentList "`"$VbsPath`""
+        } else {
+            Start-Process "wscript.exe" -ArgumentList "`"$VbsPath`""
+        }
         Write-Host "  Bridge Server starting..." -ForegroundColor Green
 
         Write-Host "  Verifying Bridge is listening on port 13628..." -ForegroundColor White
@@ -543,6 +571,15 @@ function Start-BridgeAndWait {
             if ($check) {
                 $bridgeReady = $true
                 break
+            }
+        }
+        if (-not $bridgeReady -and $isAdmin) {
+            # Fallback if Explorer shell isn't available (e.g. non-interactive session)
+            Start-Process "wscript.exe" -ArgumentList "`"$VbsPath`""
+            for ($i = 0; $i -lt 6; $i++) {
+                Start-Sleep -Milliseconds 500
+                $check = Get-NetTCPConnection -LocalPort 13628 -ErrorAction SilentlyContinue | Where-Object { $_.State -eq "Listen" }
+                if ($check) { $bridgeReady = $true; break }
             }
         }
         if ($bridgeReady) {

@@ -46,8 +46,8 @@ else
     fi
 fi
 
-# Kill any lingering node server.js
-pkill -f "node server.js" 2>/dev/null || true
+# Kill any lingering Bridge server process (scoped to this Bridge's install path)
+pkill -f "$BRIDGE_DATA_DIR/bridge/server.js" 2>/dev/null || true
 
 # ─── [2/7] Disable autostart ───
 white "  [2/7] Disabling autostart..."
@@ -66,9 +66,9 @@ if [ -f "$XDG_CONFIG/autostart/bambustudio-bridge.desktop" ]; then
     green "  Removed .desktop autostart entry"
 fi
 
-# Remove cron watchdog
-if crontab -l 2>/dev/null | grep -q "bambustudio-bridge"; then
-    crontab -l 2>/dev/null | grep -v "bambustudio-bridge" | crontab -
+# Remove cron watchdog (case-insensitive to match BambuStudio-Bridge)
+if crontab -l 2>/dev/null | grep -qi "bambustudio-bridge"; then
+    (crontab -l 2>/dev/null | grep -vi "bambustudio-bridge" || true) | crontab -
     green "  Removed cron watchdog"
 fi
 
@@ -108,7 +108,12 @@ if [ -n "$BAMBU_CONFIG_DIR" ]; then
         "/var/lib/flatpak/app/com.bambulab.BambuStudio/current/active/files/share/BambuStudio/profiles" \
         "$HOME/.local/share/flatpak/app/com.bambulab.BambuStudio/current/active/files/share/BambuStudio/profiles"; do
         if [ -f "$profiles_dir/Snapmaker.json" ]; then
-            rm -rf "$profiles_dir/Snapmaker" "$profiles_dir/Snapmaker.json"
+            if [ -w "$profiles_dir" ]; then
+                rm -rf "$profiles_dir/Snapmaker" "$profiles_dir/Snapmaker.json"
+            else
+                yellow "  [!] $profiles_dir is not writable, trying sudo..."
+                sudo rm -rf "$profiles_dir/Snapmaker" "$profiles_dir/Snapmaker.json"
+            fi
             green "  Removed profiles from $profiles_dir"
         fi
     done
@@ -120,32 +125,32 @@ fi
 white "  [4/7] Cleaning BambuStudio.conf..."
 if [ -n "$BAMBU_CONFIG_DIR" ] && [ -f "$BAMBU_CONFIG_DIR/BambuStudio.conf" ]; then
     CONF_FILE="$BAMBU_CONFIG_DIR/BambuStudio.conf"
-    node -e "
-const fs = require('fs');
-const p = '$CONF_FILE';
+    node -e '
+const fs = require("fs");
+const p = process.argv[1];
 try {
-    const raw = fs.readFileSync(p, 'utf-8');
+    const raw = fs.readFileSync(p, "utf-8");
     const conf = JSON.parse(raw);
     let changed = false;
     if (conf.filaments && Array.isArray(conf.filaments)) {
         const before = conf.filaments.length;
-        conf.filaments = conf.filaments.filter(f => !f.includes('@U1') && !f.startsWith('Snapmaker '));
+        conf.filaments = conf.filaments.filter(f => !f.includes("@U1") && !f.startsWith("Snapmaker "));
         if (conf.filaments.length !== before) changed = true;
     }
-    if (conf.nozzle_volume_types && typeof conf.nozzle_volume_types === 'object') {
+    if (conf.nozzle_volume_types && typeof conf.nozzle_volume_types === "object") {
         for (const key of Object.keys(conf.nozzle_volume_types)) {
-            if (key.includes('Snapmaker')) { delete conf.nozzle_volume_types[key]; changed = true; }
+            if (key.includes("Snapmaker")) { delete conf.nozzle_volume_types[key]; changed = true; }
         }
     }
     if (changed) {
-        fs.copyFileSync(p, p + '.bak');
-        fs.writeFileSync(p, JSON.stringify(conf, null, 2), 'utf-8');
-        console.log('CLEANED');
+        fs.copyFileSync(p, p + ".bak");
+        fs.writeFileSync(p, JSON.stringify(conf, null, 2), "utf-8");
+        console.log("CLEANED");
     } else {
-        console.log('NOCHANGE');
+        console.log("NOCHANGE");
     }
-} catch (e) { console.log('SKIP: ' + e.message); }
-" 2>&1 | while IFS= read -r line; do
+} catch (e) { console.log("SKIP: " + e.message); }
+' "$CONF_FILE" 2>&1 | while IFS= read -r line; do
         case "$line" in
             CLEANED*) green "  Cleaned Snapmaker entries from BambuStudio.conf" ;;
             NOCHANGE) dark "  No Snapmaker entries in BambuStudio.conf (OK)" ;;
@@ -162,30 +167,31 @@ if [ -n "$BAMBU_CONFIG_DIR" ] && [ -d "$BAMBU_CONFIG_DIR/user" ]; then
     RESTORED=0
     while IFS= read -r -d '' mf; do
         if [[ "$(basename "$mf")" == *Snapmaker* ]]; then
-            node -e "
-const fs = require('fs');
-const p = '$mf';
+            BRIDGE_PORT="$BRIDGE_PORT" node -e '
+const fs = require("fs");
+const p = process.argv[1];
+const url = "http://127.0.0.1:" + process.env.BRIDGE_PORT;
 try {
-    const json = JSON.parse(fs.readFileSync(p, 'utf-8'));
+    const json = JSON.parse(fs.readFileSync(p, "utf-8"));
     let changed = false;
-    if (json.print_host === 'http://127.0.0.1:${BRIDGE_PORT}') {
+    if (json.print_host === url) {
         delete json.print_host;
         changed = true;
     }
-    if (json.print_host_webui === 'http://127.0.0.1:${BRIDGE_PORT}') {
+    if (json.print_host_webui === url) {
         delete json.print_host_webui;
         changed = true;
     }
-    if (json.host_type === 'octoprint') {
+    if (json.host_type === "octoprint") {
         delete json.host_type;
         changed = true;
     }
     if (changed) {
-        fs.writeFileSync(p, JSON.stringify(json, null, 2), 'utf-8');
-        console.log('RESTORED:' + require('path').basename(p));
+        fs.writeFileSync(p, JSON.stringify(json, null, 2), "utf-8");
+        console.log("RESTORED:" + require("path").basename(p));
     }
 } catch (e) {}
-" 2>&1 | while IFS= read -r line; do
+' "$mf" 2>&1 | while IFS= read -r line; do
                 if [[ "$line" == "RESTORED:"* ]]; then
                     green "  Restored: ${line#RESTORED:}"
                 fi

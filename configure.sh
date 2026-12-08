@@ -1,8 +1,8 @@
 #!/bin/bash
-# Re-run the Bridge setup (printer connection, Spoolman, remote access) without
+# Re-run the Bridge setup (printer connection, Spoolman) without
 # reinstalling, then restart the Bridge so the changes apply.
 # Usage: ./configure.sh            (all settings)
-#        ./configure.sh spoolman   (one section: printer | spoolman | remote)
+#        ./configure.sh spoolman   (one section: printer | spoolman)
 set -e
 
 XDG_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"

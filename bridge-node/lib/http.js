@@ -1,10 +1,25 @@
 "use strict";
 /** HTTP helpers: JSONP replies, local-only actions, and streaming requests through to Moonraker. */
 const { pipeline } = require("stream");
+const fetch = require("node-fetch");
 const { isLocalRequest } = require("../netUtils");
 const { log } = require("./log");
 const { getBaseUrl, hasUpstreamTarget, moonrakerHeaders } = require("./config");
-const { fetchWithTimeout } = require("./printer");
+const { agentFor, fetchWithTimeout } = require("./printer");
+
+const STRIP_PROXY_REQ_HEADERS = new Set([
+  "host",
+  "content-length",
+  "transfer-encoding",
+  "connection",
+  "origin",
+  "referer",
+  "sec-fetch-site",
+  "sec-fetch-mode",
+  "sec-fetch-dest",
+  "sec-fetch-user",
+  "x-api-key",
+]);
 
 async function proxyToMoonraker(req, res, targetPath) {
   if (!hasUpstreamTarget()) return res.status(400).json({ error: "no_printer_configured" });
@@ -15,15 +30,18 @@ async function proxyToMoonraker(req, res, targetPath) {
   if (qs) url += `?${qs}`;
   log("DEBUG", `proxyToMoonraker: ${req.method} ${url} (req.url=${req.url})`);
 
-  const headers = { ...moonrakerHeaders() };
+  const headers = {};
   for (const [k, v] of Object.entries(req.headers)) {
-    if (!["host", "content-length", "transfer-encoding", "connection"].includes(k.toLowerCase())) {
+    if (!STRIP_PROXY_REQ_HEADERS.has(k.toLowerCase())) {
       headers[k] = v;
     }
   }
+  Object.assign(headers, moonrakerHeaders());
 
   try {
     const opts = { method: req.method, headers };
+    const reqContentType = String(req.headers["content-type"] || "").toLowerCase();
+    let streamingUpload = false;
     if (req.method !== "GET" && req.method !== "HEAD") {
       if (Buffer.isBuffer(req.body) && req.body.length > 0) {
         opts.body = req.body;
@@ -32,16 +50,20 @@ async function proxyToMoonraker(req, res, targetPath) {
       } else if (req.body && typeof req.body === "object" && Object.keys(req.body).length > 0) {
         opts.body = JSON.stringify(req.body);
         opts.headers["content-type"] = "application/json";
+      } else if (req.body === undefined && (req.headers["content-length"] || req.headers["transfer-encoding"])) {
+        // Unparsed bodies (e.g. multipart/form-data uploads from Fluidd): stream directly
+        opts.body = req;
+        streamingUpload = reqContentType.includes("multipart") || req.path === "/server/files/upload";
       }
     }
-    const r = await fetchWithTimeout(url, opts);
+    const r = streamingUpload
+      ? await fetch(url, { agent: agentFor(url), ...opts })
+      : await fetchWithTimeout(url, opts);
     const contentType = r.headers.get("content-type") || "";
     log("DEBUG", `Proxy ${req.method} ${targetPath} → ${r.status} (${contentType}, streaming)`);
 
     // node-fetch auto-decompresses gzip/deflate, so the body we forward is
-    // already decoded — forwarding upstream content-encoding/content-length
-    // makes clients try to gunzip plain text (zlib "incorrect header check",
-    // breaks cascade: Bridge A fetching from Bridge B). Strip both.
+    // already decoded — strip both content-encoding and content-length.
     const skipHeaders = ["transfer-encoding", "connection", "content-encoding", "content-length"];
     for (const [k, v] of r.headers.entries()) {
       if (!skipHeaders.includes(k.toLowerCase())) {
@@ -51,10 +73,7 @@ async function proxyToMoonraker(req, res, targetPath) {
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     res.setHeader("Pragma", "no-cache");
 
-    // v5.47.0: stream the body instead of buffering (r.arrayBuffer() loaded
-    // whole files into memory on both cascade hops — large G-code downloads
-    // doubled RAM and delayed the first byte). fetchWithTimeout's timer only
-    // guards until headers arrive, so slow bodies are never aborted midway.
+    // Stream the response body instead of buffering whole files in RAM.
     res.status(r.status);
     if (req.method === "HEAD" || !r.body) {
       return res.end();

@@ -51,7 +51,7 @@ h+='<div class="upd-actions">';
 if(d.canInstall&&d.local){
 h+='<button class="modal-btn modal-btn-print" style="padding:7px 18px;font-size:13px" onclick="startUpdate()">'+(u.state==='failed'?'Try again':'Update now')+'</button>';
 }
-h+='<a href="javascript:void(0)" onclick="openExternal(\''+escHtml(d.url)+'\')" style="font-size:12px;color:var(--primary)">Release page</a></div>';
+h+='<a href="javascript:void(0)" data-url="'+escHtml(d.url)+'" onclick="openExternal(this.dataset.url)" style="font-size:12px;color:var(--primary)">Release page</a></div>';
 if(!d.canInstall)h+='<div class="upd-muted" style="margin-top:8px">'+escHtml(d.reason)+'</div>';
 else if(!d.local)h+='<div class="upd-muted" style="margin-top:8px">Open the Device tab on the computer the Bridge runs on to update it.</div>';
 else h+='<div class="upd-muted" style="margin-top:8px">'+(d.platform==='win32'

@@ -68,7 +68,7 @@ async function callMoonrakerJsonRpc(method, params = {}, timeoutMs = 10000) {
     const wsUrl = getWsUrl();
     const id = `bridge-${process.pid}-${Date.now()}-${++rpcSeq}`;
     let settled = false;
-    const moonrakerWs = new WebSocket(wsUrl);
+    const moonrakerWs = new WebSocket(wsUrl, { headers: moonrakerHeaders() });
     const done = (fn, v) => {
       if (settled) return;
       settled = true;

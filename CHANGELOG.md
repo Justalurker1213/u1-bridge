@@ -4,7 +4,17 @@ U1 Bridge versions started at 1.0.0 when the project moved to its own repository
 
 ## Unreleased
 
+**Changed**
+- Removed Tailscale / Remote Bridge cascade and remote-access bind modes; the Bridge now always binds to `127.0.0.1` only.
 - About and the README now say that U1 Bridge is built by Claude, Anthropic's AI model, under the maintainer's direction.
+
+**Fixed & Hardened**
+- Security: tightened cross-origin checks (blocks `same-site` / other-port `localhost` origins and `Forwarded`/`X-Real-IP` proxy headers), added `requireLocal()` and URL validation to Spoolman and filament-sync routes, fixed inline `onclick` escaping in Updates, eliminated G-code interpolation in `doPrintSimple`, fixed unescaped paths in Linux installer `node -e` calls, added ZIP size bounds and mandatory SHA-256 verification in the updater, and stopped launching the Bridge/browser elevated on Windows after install/update.
+- Printer connection: clearing a saved API key now works from the Device tab settings modal, switching printer hosts clears the previous printer's API key, and Moonraker WebSocket connections now pass `X-API-Key`.
+- WebSocket & proxy: prevented `RangeError` on non-sendable WebSocket close codes (`1005`/`1006`/`1015`), fixed client Set leaks, fixed multipart body streaming and header stripping in the Moonraker proxy, and routed camera dynamic URLs through the Bridge.
+- Confirm Print & Device tab: prevented starting an unrelated pending upload when printing from Files/History, preserved `printPlan` types when changing filament dropdowns, guarded `move()`/`homeAll()` while printing, separated fan slider debounce timers, and rejected malformed filament maps instead of starting unmapped prints.
+- Spoolman & G-code Convert: fixed missed filament swaps after transient Spoolman outages, invalidated spool cache on URL change, guarded filament-sync `_watch()` against cancellation/overlap races, and fixed `gcode_convert.js` numeric tool sorting and directory rescanning.
+- Installers & updaters: fixed Windows `bambu-studio` process detection in `install-common.psm1` and `update-helper.ps1`, preserved BambuStudio's `# MD5 checksum` when cleaning `BambuStudio.conf`, scoped uninstaller process termination to the Bridge only, fixed Linux systemd detection (`systemctl --user list-units`), case-insensitive cron cleanup, `sudo` profile removal, and non-systemd update rollback PID handling.
 
 ## 1.1.0
 

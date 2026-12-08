@@ -93,7 +93,9 @@ router.get("/api/gcode/upload_to_printer.js", async (req, res) => {
       body: formData,
       agent: agentFor(uploadUrl),
     });
-    const respData = await uploadResp.json();
+    const respText = await uploadResp.text();
+    let respData;
+    try { respData = respText ? JSON.parse(respText) : {}; } catch (_) { respData = { error: respText.slice(0, 200) }; }
     if (uploadResp.status !== 200 && uploadResp.status !== 201) {
       throw new Error(`Upload failed: ${uploadResp.status} ${JSON.stringify(respData)}`);
     }

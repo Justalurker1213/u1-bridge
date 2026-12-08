@@ -67,7 +67,7 @@ if ($env:APPDATA -and -not $StatusFile.StartsWith($env:APPDATA, [System.StringCo
 
 # 1. Wait for BambuStudio to close
 $bambuExe = ""
-$running = Get-Process -Name "bambustudio" -ErrorAction SilentlyContinue
+$running = Get-Process -Name "bambu-studio", "bambustudio" -ErrorAction SilentlyContinue
 if ($running) {
     try { $bambuExe = ($running | Select-Object -First 1).Path } catch { }
     Write-Status "waiting" "Close BambuStudio to finish the update"
@@ -76,7 +76,7 @@ if ($running) {
     Write-Host "  Close BambuStudio to install it. This window carries on by itself." -ForegroundColor Yellow
     Write-Host "  (To cancel, close this window. Nothing has been changed yet.)" -ForegroundColor DarkGray
     Write-Host ""
-    while (Get-Process -Name "bambustudio" -ErrorAction SilentlyContinue) {
+    while (Get-Process -Name "bambu-studio", "bambustudio" -ErrorAction SilentlyContinue) {
         Start-Sleep -Seconds 2
     }
     Write-Host "  BambuStudio closed." -ForegroundColor Green

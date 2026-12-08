@@ -63,11 +63,20 @@ fetch("http://127.0.0.1:" + process.argv[1] + "/api/bridge/config", { signal: Ab
   .then((r) => r.json()).then((j) => console.log(j.version || "")).catch(() => {});' "$PORT"
 }
 
+STARTED_PID=""
+
 stop_bridge() {
     if [ "$USE_SYSTEMD" = 1 ]; then
         systemctl --user stop "$SERVICE"
     else
-        [ -n "${UPD_OLD_PID:-}" ] && kill "$UPD_OLD_PID" 2>/dev/null
+        local pid=""
+        if [ -n "${STARTED_PID:-}" ]; then
+            pid="$STARTED_PID"
+        elif command -v ss >/dev/null 2>&1; then
+            pid="$(ss -tlnp 2>/dev/null | grep ":${PORT}\b" | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)"
+        fi
+        [ -z "$pid" ] && pid="${UPD_OLD_PID:-}"
+        [ -n "$pid" ] && kill "$pid" 2>/dev/null
     fi
     for _ in $(seq 1 20); do port_open || return 0; sleep 0.5; done
     log "Bridge still listening on $PORT after stop"
@@ -81,6 +90,11 @@ start_bridge() {
         # Same as install.sh's fallback (no systemd): detached start-bridge.sh.
         # The Bridge writes its own bridge.log.
         (cd "$BRIDGE" && setsid nohup ./start-bridge.sh >/dev/null 2>&1 < /dev/null &)
+        STARTED_PID=""
+        sleep 0.5
+        if command -v ss >/dev/null 2>&1; then
+            STARTED_PID="$(ss -tlnp 2>/dev/null | grep ":${PORT}\b" | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)"
+        fi
     fi
 }
 

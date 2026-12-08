@@ -24,6 +24,7 @@
 
 const fs = require("fs");
 const fetch = require("node-fetch");
+const { normalizeUpstreamUrl } = require("./security");
 
 const TERMINAL_STATES = new Set(["complete", "cancelled", "error"]);
 const ACTIVE_STATES = new Set(["printing", "paused"]);
@@ -226,11 +227,12 @@ class SpoolmanClient {
   }
 
   async _req(method, path, body) {
-    if (!/^https?:\/\//i.test(this.baseUrl)) throw new Error("Spoolman URL must start with http:// or https://");
+    const base = normalizeUpstreamUrl(this.baseUrl);
+    if (!base) throw new Error("Spoolman URL must be http(s)://host[:port]");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
-      const r = await fetch(`${this.baseUrl}${path}`, {
+      const r = await fetch(`${base}${path}`, {
         method,
         headers: body ? { "Content-Type": "application/json" } : {},
         body: body ? JSON.stringify(body) : undefined,
@@ -341,6 +343,7 @@ class SpoolmanTracker {
   }
 
   async _usageFor(filename) {
+    if (this.usageCache.has(filename)) return this.usageCache.get(filename);
     for (const [k, v] of this.usageCache) if (sameFile(k, filename)) return v;
     const encoded = String(filename).split("/").map(encodeURIComponent).join("/");
     const r = await this.opts.moonrakerFetch(`/server/files/gcodes/${encoded}`, {}, 120000);
@@ -497,7 +500,6 @@ class SpoolmanTracker {
     for (let i = 0; i < loaded.length; i++) {
       const sig = loadedSignature(loaded[i]);
       const prev = this.state.loaded[i];
-      this.state.loaded[i] = sig;
       const firstLook = prev === undefined;
       const swapped = !firstLook && prev !== sig;
       // Decide whether this toolhead needs (re)matching
@@ -505,15 +507,22 @@ class SpoolmanTracker {
       if (force) rematch = true;
       else if (firstLook) rematch = loaded[i].loaded && !cfg.tools[i]; // keep existing picks the first time
       else rematch = swapped;
-      if (!rematch) continue;
+      if (!rematch) {
+        this.state.loaded[i] = sig;
+        continue;
+      }
 
       if (!loaded[i].loaded) {
         // Toolhead emptied: drop the spool only if we put it there
         if (cfg.tools[i] && this.state.autoAssigned[i]) { delete cfg.tools[i]; changed.push({ tool: i, spool: null }); }
         delete this.state.autoAssigned[i];
+        this.state.loaded[i] = sig;
         continue;
       }
+      // Fetch spools BEFORE recording the new loaded signature so a transient
+      // Spoolman outage doesn't permanently swallow the filament swap.
       if (!spools) spools = await this.client().listSpools();
+      this.state.loaded[i] = sig;
       const m = matchSpool(loaded[i], spools);
       if (m) {
         if (cfg.tools[i] !== m.spool.id) changed.push({ tool: i, spool: m.spool.id });

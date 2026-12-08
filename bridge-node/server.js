@@ -13,7 +13,6 @@ const gcodeConvert = require("./gcode_convert");
 const { BRIDGE_VERSION, DEFAULT_PORT, APPDATA_DIR, CONFIG_FILE, WEB_DIR } = require("./lib/paths");
 const { log, closeLog } = require("./lib/log");
 const { printerConfig, loadConfig, saveConfig, hasUpstreamTarget } = require("./lib/config");
-const { detectTailscaleIP, getTailscaleInfo } = require("./lib/tailscale");
 const { spoolTracker } = require("./lib/spool_tracker");
 const { attachWebSocket } = require("./lib/websocket");
 const updateRoutes = require("./routes/update");
@@ -90,7 +89,6 @@ log("INFO", `BambuStudio Bridge v${BRIDGE_VERSION} starting on port ${DEFAULT_PO
 // Look for a new release shortly after start and every 6 hours (About shows a dot)
 setTimeout(() => updateRoutes.updater.check().catch(() => {}), 20000).unref();
 setInterval(() => updateRoutes.updater.check().catch(() => {}), 6 * 60 * 60 * 1000).unref();
-if (printerConfig.upstream) log("INFO", `Cascade mode: forwarding to upstream bridge ${printerConfig.upstream}`);
 log("INFO", `Web dir: ${WEB_DIR}`);
 log("INFO", `Config: ${CONFIG_FILE}`);
 
@@ -129,40 +127,9 @@ async function autoDetectPrinter() {
   }
 }
 
-// Resolve the effective listen address from the bind preference (v5.44.0):
-// "127.0.0.1" (default, local only) | "tailnet" (Tailscale interface + a
-// loopback listener so local BambuStudio keeps working) | "0.0.0.0" (all
-// interfaces). Falls back to loopback when "tailnet" is requested but no
-// Tailscale interface is present.
-const bindPref = printerConfig.bind || "127.0.0.1";
-let listenHost = bindPref;
-if (bindPref === "tailnet") {
-  const tsIP = detectTailscaleIP();
-  if (tsIP) {
-    listenHost = tsIP;
-  } else {
-    listenHost = "127.0.0.1";
-    log("WARN", "bind=tailnet but no Tailscale interface found — falling back to 127.0.0.1");
-  }
-}
-
 const server = http.createServer(app);
 attachWebSocket(server);
-server.listen(DEFAULT_PORT, listenHost, async () => {
-  log("INFO", `Server listening on http://${listenHost}:${DEFAULT_PORT} (bind=${bindPref})`);
-  if (listenHost !== "127.0.0.1" && listenHost !== "0.0.0.0") {
-    const info = await getTailscaleInfo();
-    if (info) log("INFO", `Tailscale remote URL: http://${info.ip}:${DEFAULT_PORT}` + (info.dns_name ? ` (MagicDNS: http://${info.dns_name}:${DEFAULT_PORT})` : ""));
-  }
+server.listen(DEFAULT_PORT, "127.0.0.1", async () => {
+  log("INFO", `Server listening on http://127.0.0.1:${DEFAULT_PORT}`);
   await autoDetectPrinter();
 });
-
-// bind=tailnet: keep serving loopback too, so the local BambuStudio
-// (print_host = http://127.0.0.1:13628) continues to work unchanged.
-if (listenHost !== "127.0.0.1" && listenHost !== "0.0.0.0") {
-  const loopbackServer = http.createServer(app);
-  attachWebSocket(loopbackServer);
-  loopbackServer.listen(DEFAULT_PORT, "127.0.0.1", () => {
-    log("INFO", `Loopback listener on http://127.0.0.1:${DEFAULT_PORT} (local access)`);
-  });
-}

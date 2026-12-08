@@ -156,8 +156,6 @@ if [ -z "$detect_result" ]; then
         detect_result="APPIMAGE:$user_input"
     elif [ -d "$user_input/resources/profiles" ]; then
         detect_result="$user_input"
-    elif [ -d "$user_input" ]; then
-        detect_result="EXTRACTED:$user_input"
     else
         red "  [X] Invalid path: $user_input"
         red "  The 'resources/profiles' directory was not found."
@@ -266,62 +264,59 @@ fi
 white "  [4/10] Cleaning filament cache in BambuStudio.conf..."
 CONF_FILE="$BAMBU_CONFIG_DIR/BambuStudio.conf"
 if [ -f "$CONF_FILE" ]; then
-    # Use node to handle JSON safely (node is a prerequisite)
-    node -e "
-const fs = require('fs');
-const path = '$CONF_FILE';
+    # Use node to handle JSON safely (node is a prerequisite); pass path via argv
+    node -e '
+const fs = require("fs");
+const p = process.argv[1];
 try {
-    const raw = fs.readFileSync(path, 'utf-8');
+    const raw = fs.readFileSync(p, "utf-8");
     const conf = JSON.parse(raw);
     let changed = false;
     if (conf.filaments && Array.isArray(conf.filaments)) {
         const before = conf.filaments.length;
-        conf.filaments = conf.filaments.filter(f => !f.includes('@U1') && !f.startsWith('Snapmaker '));
+        conf.filaments = conf.filaments.filter(f => !f.includes("@U1") && !f.startsWith("Snapmaker "));
         if (conf.filaments.length !== before) {
-            console.log('  Removed ' + (before - conf.filaments.length) + ' cached filament entries');
+            console.log("  Removed " + (before - conf.filaments.length) + " cached filament entries");
             changed = true;
         }
     }
-    if (conf.nozzle_volume_types && typeof conf.nozzle_volume_types === 'object') {
+    if (conf.nozzle_volume_types && typeof conf.nozzle_volume_types === "object") {
         for (const key of Object.keys(conf.nozzle_volume_types)) {
-            if (key.includes('Snapmaker')) {
+            if (key.includes("Snapmaker")) {
                 delete conf.nozzle_volume_types[key];
                 changed = true;
             }
         }
     }
     if (changed) {
-        fs.copyFileSync(path, path + '.bak');
-        fs.writeFileSync(path, JSON.stringify(conf, null, 2), 'utf-8');
-        console.log('CLEANED');
+        fs.copyFileSync(p, p + ".bak");
+        fs.writeFileSync(p, JSON.stringify(conf, null, 2), "utf-8");
+        console.log("CLEANED");
     } else {
-        console.log('NOCHANGE');
+        console.log("NOCHANGE");
     }
 } catch (e) {
     // Regex fallback
     try {
-        let content = fs.readFileSync(path, 'utf-8');
+        let content = fs.readFileSync(p, "utf-8");
         let changed = false;
-        // Remove @U1 filament entries
-        const re1 = /\"[^\"]*@U1\"\s*,?\s*$/gm;
-        if (re1.test(content)) { content = content.replace(re1, ''); changed = true; }
-        // Remove Snapmaker filament entries
-        const re2 = /\"Snapmaker (PLA|PLA Basic|PLA Matte|PLA Silk|PLA SnapSpeed|PLA-CF|PETG|PETG HF|ABS|TPU|TPU 90A|TPU 95A HF)[^\"]*\"\s*,?\s*$/gm;
-        if (re2.test(content)) { content = content.replace(re2, ''); changed = true; }
-        // Clean up trailing commas
-        content = content.replace(/,(\s*[\]\}])/g, '\$1');
+        const re1 = /"[^"]*@U1"\s*,?\s*$/gm;
+        if (re1.test(content)) { content = content.replace(re1, ""); changed = true; }
+        const re2 = /"Snapmaker (PLA|PLA Basic|PLA Matte|PLA Silk|PLA SnapSpeed|PLA-CF|PETG|PETG HF|ABS|TPU|TPU 90A|TPU 95A HF)[^"]*"\s*,?\s*$/gm;
+        if (re2.test(content)) { content = content.replace(re2, ""); changed = true; }
+        content = content.replace(/,(\s*[\]\}])/g, "$1");
         if (changed) {
-            fs.copyFileSync(path, path + '.bak');
-            fs.writeFileSync(path, content, 'utf-8');
-            console.log('CLEANED (regex fallback)');
+            fs.copyFileSync(p, p + ".bak");
+            fs.writeFileSync(p, content, "utf-8");
+            console.log("CLEANED (regex fallback)");
         } else {
-            console.log('NOCHANGE');
+            console.log("NOCHANGE");
         }
     } catch (e2) {
-        console.log('FAILED: ' + e2.message);
+        console.log("FAILED: " + e2.message);
     }
 }
-" 2>&1 | while IFS= read -r line; do
+' "$CONF_FILE" 2>&1 | while IFS= read -r line; do
         if [[ "$line" == "CLEANED"* ]]; then
             green "  Cleaned filament cache in BambuStudio.conf (backup: .bak)"
         elif [[ "$line" == "NOCHANGE" ]]; then
@@ -345,28 +340,28 @@ if [ -d "$BAMBU_CONFIG_DIR/user" ]; then
     while IFS= read -r -d '' mf; do
         # Only process machine configs with Snapmaker in name
         if [[ "$mf" == */machine/* ]] && [[ "$(basename "$mf")" == *Snapmaker* ]]; then
-            PATCH_HOST="$PATCH_HOST" PATCH_WEBUI="$PATCH_WEBUI" node -e "
-const fs = require('fs');
-const p = '$mf';
+            PATCH_HOST="$PATCH_HOST" PATCH_WEBUI="$PATCH_WEBUI" node -e '
+const fs = require("fs");
+const p = process.argv[1];
 const HOST = process.env.PATCH_HOST, WEBUI = process.env.PATCH_WEBUI;
 try {
-    const raw = fs.readFileSync(p, 'utf-8');
-    if (!raw.includes('Snapmaker')) process.exit(0);
+    const raw = fs.readFileSync(p, "utf-8");
+    if (!raw.includes("Snapmaker")) process.exit(0);
     const json = JSON.parse(raw);
     let changed = false;
     if (json.print_host && json.print_host !== HOST) {
-        console.log('    print_host: ' + json.print_host + ' -> ' + HOST);
+        console.log("    print_host: " + json.print_host + " -> " + HOST);
         json.print_host = HOST;
         changed = true;
     } else if (!json.print_host) {
         json.print_host = HOST;
         changed = true;
     }
-    if (json.host_type && json.host_type !== 'octoprint') {
-        json.host_type = 'octoprint';
+    if (json.host_type && json.host_type !== "octoprint") {
+        json.host_type = "octoprint";
         changed = true;
     } else if (!json.host_type) {
-        json.host_type = 'octoprint';
+        json.host_type = "octoprint";
         changed = true;
     }
     if (json.print_host_webui && json.print_host_webui !== WEBUI) {
@@ -374,11 +369,11 @@ try {
         changed = true;
     }
     if (changed) {
-        fs.writeFileSync(p, JSON.stringify(json, null, 2), 'utf-8');
-        console.log('PATCHED:' + require('path').basename(p));
+        fs.writeFileSync(p, JSON.stringify(json, null, 2), "utf-8");
+        console.log("PATCHED:" + require("path").basename(p));
     }
 } catch (e) {}
-" 2>&1 | while IFS= read -r line; do
+' "$mf" 2>&1 | while IFS= read -r line; do
                 if [[ "$line" == "PATCHED:"* ]]; then
                     green "  Patched: ${line#PATCHED:}"
                 else
@@ -564,8 +559,14 @@ white "  [10/10] Starting Bridge Server..."
 
 mkdir -p "$BRIDGE_CONFIG_DIR"
 
-# Stop existing bridge process
-if ss -tlnp 2>/dev/null | grep -q ":${BRIDGE_PORT}"; then
+# Stop existing bridge process (systemd first so Restart=always doesn't respawn it)
+SYSTEMD_DIR="$XDG_CONFIG/systemd/user"
+SERVICE_NAME="bambustudio-bridge.service"
+SERVICE_FILE="$SYSTEMD_DIR/$SERVICE_NAME"
+if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet "$SERVICE_NAME" 2>/dev/null; then
+    systemctl --user stop "$SERVICE_NAME" 2>/dev/null || true
+    sleep 1
+elif ss -tlnp 2>/dev/null | grep -q ":${BRIDGE_PORT}"; then
     EXISTING_PID=$(ss -tlnp 2>/dev/null | grep ":${BRIDGE_PORT}" | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
     if [ -n "$EXISTING_PID" ]; then
         kill "$EXISTING_PID" 2>/dev/null || true
@@ -591,13 +592,9 @@ if [ ! -f "$BRIDGE_INSTALL_DIR/start-bridge.sh" ]; then
 fi
 
 # Try systemd user service first (best option: autostart + watchdog)
-SYSTEMD_DIR="$XDG_CONFIG/systemd/user"
-SERVICE_NAME="bambustudio-bridge.service"
-SERVICE_FILE="$SYSTEMD_DIR/$SERVICE_NAME"
-
 setup_systemd() {
     mkdir -p "$SYSTEMD_DIR"
-    NODE_PATH=$(which node)
+    NODE_BIN="$(command -v node)"
     cat > "$SERVICE_FILE" << EOF
 [Unit]
 Description=BambuStudio Bridge Server
@@ -605,7 +602,7 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart=$NODE_PATH server.js
+ExecStart="$NODE_BIN" server.js
 WorkingDirectory=$BRIDGE_INSTALL_DIR
 Restart=always
 RestartSec=5
@@ -621,7 +618,7 @@ EOF
 }
 
 # Try systemd, fallback to autostart .desktop + nohup
-if systemctl --user info 2>/dev/null | grep -q "default.target"; then
+if command -v systemctl >/dev/null 2>&1 && systemctl --user list-units >/dev/null 2>&1; then
     if setup_systemd; then
         green "  Bridge started via systemd user service"
         green "  Autostart enabled (systemctl --user enable)"
@@ -650,8 +647,8 @@ Comment=BambuStudio Bridge Server for Snapmaker U1
 EOF
     green "  Autostart entry created: $AUTOSTART_DIR/bambustudio-bridge.desktop"
 
-    # Start bridge now with nohup
-    nohup "$BRIDGE_INSTALL_DIR/start-bridge.sh" > "$BRIDGE_CONFIG_DIR/bridge.log" 2>&1 &
+    # Start bridge now with nohup (server.js writes and rotates bridge.log itself)
+    nohup "$BRIDGE_INSTALL_DIR/start-bridge.sh" >/dev/null 2>&1 < /dev/null &
     sleep 2
 
     # Create a simple watchdog cron script
@@ -661,16 +658,15 @@ EOF
 # BambuStudio Bridge watchdog - restart if crashed
 BRIDGE_PORT=13628
 BRIDGE_SCRIPT="$1"
-LOG_FILE="$2"
 if ! ss -tlnp 2>/dev/null | grep -q ":${BRIDGE_PORT}"; then
-    nohup "$BRIDGE_SCRIPT" > "$LOG_FILE" 2>&1 &
+    nohup "$BRIDGE_SCRIPT" >/dev/null 2>&1 < /dev/null &
 fi
 WDEOF
     chmod +x "$WATCHDOG_SCRIPT"
 
-    # Add cron entry (every 2 minutes)
-    CRON_CMD="*/2 * * * * $WATCHDOG_SCRIPT $BRIDGE_INSTALL_DIR/start-bridge.sh $BRIDGE_CONFIG_DIR/bridge.log"
-    (crontab -l 2>/dev/null | grep -v "bambustudio-bridge"; echo "$CRON_CMD") | crontab -
+    # Add cron entry (every 2 minutes); case-insensitive dedup matches BambuStudio-Bridge
+    CRON_CMD="*/2 * * * * $WATCHDOG_SCRIPT $BRIDGE_INSTALL_DIR/start-bridge.sh"
+    (crontab -l 2>/dev/null | grep -vi "bambustudio-bridge" || true; echo "$CRON_CMD") | crontab -
     green "  Watchdog cron job installed (checks every 2 min)"
 fi
 
