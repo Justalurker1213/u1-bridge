@@ -126,11 +126,25 @@ if ($running.Count -gt 0) {
     Write-Status "waiting" "BambuStudio closes in a few seconds to install v$Version, then reopens"
     Start-Sleep -Seconds $CloseDelaySeconds
     Write-Log "Closing BambuStudio"
+    $closedAnyWindow = $false
     foreach ($p in $running) {
         $sent = 0
         try { $sent = [U1Bridge.Win32]::CloseProcessWindows([uint32]$p.Id) } catch { }
-        if ($sent -eq 0) {
-            try { $p.CloseMainWindow() | Out-Null } catch { }
+        if ($sent -gt 0) {
+            $closedAnyWindow = $true
+        } else {
+            try { if ($p.CloseMainWindow()) { $closedAnyWindow = $true } } catch { }
+        }
+    }
+    if (-not $closedAnyWindow) {
+        # Every matched process has no visible window (e.g. minimized to the
+        # system tray or lingering in the background). Give it a brief moment
+        # in case it was already exiting, then fail fast with a clear hint
+        # instead of sitting silently for CloseTimeoutSeconds.
+        Start-Sleep -Seconds 2
+        if (Get-Process -Name $ProcessNames -ErrorAction SilentlyContinue) {
+            $script:bambuExe = ""
+            Stop-WithError "BambuStudio is running in the background or system tray with no open window. Quit it from the system tray icon, then try Update now again."
         }
     }
     $deadline = (Get-Date).AddSeconds($CloseTimeoutSeconds)

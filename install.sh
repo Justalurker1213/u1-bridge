@@ -1,8 +1,10 @@
 #!/bin/bash
-# U1 Bridge v1.2.0 - Linux Installer
+# U1 Bridge - Linux Installer (version read from bridge-node/package.json)
 set -e
 
-VERSION="1.2.0"
+PKG_DIR="$(cd "$(dirname "$0")" && pwd)"
+VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$PKG_DIR/bridge-node/package.json" 2>/dev/null | head -n 1)"
+[ -n "$VERSION" ] || VERSION="dev"
 BRIDGE_PORT=13628
 
 # --reinstall (reinstall.sh): keep the Bridge settings and skip the setup questions
@@ -21,8 +23,6 @@ yellow() { echo -e "\033[33m$*\033[0m"; }
 cyan()   { echo -e "\033[36m$*\033[0m"; }
 white()  { echo -e "\033[37m$*\033[0m"; }
 dark()   { echo -e "\033[90m$*\033[0m"; }
-
-PKG_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # XDG directories
 XDG_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -481,18 +481,28 @@ else
         yellow "  [!] Web UI source not found at $WEB_SRC"
     fi
 
-    # Install npm dependencies
-    white "  Installing npm dependencies..."
-    (cd "$BRIDGE_INSTALL_DIR" && npm install --omit=dev --no-audit --no-fund 2>&1) | while IFS= read -r line; do
-        dark "    $line"
-    done
-    # The pipe hides npm's exit code from `set -e`; check it explicitly.
-    if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-        red "  [X] npm install failed — the Bridge will not start without its dependencies."
-        red "      Fix the error above, then run: (cd \"$BRIDGE_INSTALL_DIR\" && npm install --omit=dev)"
-        exit 1
+    # Install npm dependencies (skipped for pre-bundled release ZIPs)
+    if grep -q '"bundled"[[:space:]]*:[[:space:]]*true' "$BRIDGE_INSTALL_DIR/package.json" 2>/dev/null; then
+        green "  Bridge is pre-bundled (no npm install needed)"
+    else
+        white "  Installing npm dependencies..."
+        if [ -f "$BRIDGE_INSTALL_DIR/package-lock.json" ]; then
+            (cd "$BRIDGE_INSTALL_DIR" && npm ci --omit=dev --no-audit --no-fund 2>&1) | while IFS= read -r line; do
+                dark "    $line"
+            done
+        else
+            (cd "$BRIDGE_INSTALL_DIR" && npm install --omit=dev --no-audit --no-fund 2>&1) | while IFS= read -r line; do
+                dark "    $line"
+            done
+        fi
+        # The pipe hides npm's exit code from `set -e`; check it explicitly.
+        if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            red "  [X] npm install failed — the Bridge will not start without its dependencies."
+            red "      Fix the error above, then run: (cd \"$BRIDGE_INSTALL_DIR\" && npm install --omit=dev)"
+            exit 1
+        fi
+        green "  npm dependencies installed"
     fi
-    green "  npm dependencies installed"
 
     # Copy start-bridge.sh launcher
     if [ -f "$BRIDGE_INSTALL_DIR/start-bridge.sh" ]; then

@@ -1,5 +1,5 @@
 ﻿# install-common.psm1 - Shared functions for install.ps1 (also used by reinstall.bat via -Reinstall), configure.ps1 and uninstall.ps1
-# U1 Bridge v1.2.0
+# U1 Bridge (version read from bridge-node\package.json)
 #
 # Convention: functions that originally did `exit 1` now `throw` after printing the
 # user-facing message + Read-Host pause. Callers wrap with `try { ... } catch { exit 1 }`
@@ -20,6 +20,33 @@ function Set-InstallerUnattended {
 }
 
 function Test-InstallerUnattended { return $script:InstallerUnattended }
+
+# Read the version string from bridge-node\package.json (single source of truth).
+function Get-BridgeVersion {
+    param([string]$PkgDir = "")
+    if (-not $PkgDir) { $PkgDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
+    $pkgJson = Join-Path $PkgDir "bridge-node\package.json"
+    if (Test-Path $pkgJson) {
+        try {
+            $v = (Get-Content $pkgJson -Raw | ConvertFrom-Json).version
+            if ($v) { return [string]$v }
+        } catch { }
+    }
+    return "dev"
+}
+
+# True when the Bridge directory holds a self-contained esbuild bundle (no npm install needed).
+function Test-BridgeBundled {
+    param([Parameter(Mandatory)][string]$BridgeDir)
+    $pkgJson = Join-Path $BridgeDir "package.json"
+    if (-not (Test-Path $pkgJson)) { return $false }
+    try {
+        $pkg = Get-Content $pkgJson -Raw | ConvertFrom-Json
+        if ($pkg.PSObject.Properties.Match('bundled') -and $pkg.bundled -eq $true) { return $true }
+        if (-not $pkg.PSObject.Properties.Match('dependencies')) { return $true }
+    } catch { }
+    return $false
+}
 
 # "Press Enter to exit" pause for console runs; no-op when unattended.
 function Wait-ForUser {
@@ -452,13 +479,21 @@ function Install-NpmDependencies {
         [Parameter(Mandatory)][string]$BridgeDir,
         [Parameter(Mandatory)][string]$NodePath
     )
+    if (Test-BridgeBundled -BridgeDir $BridgeDir) {
+        Write-Host "  Bridge is pre-bundled (no npm install needed)" -ForegroundColor Green
+        return $true
+    }
     Write-Host "  Installing npm dependencies..." -ForegroundColor White
     $ok = $false
     try {
         Push-Location $BridgeDir
         $npmCmd = Join-Path (Split-Path $NodePath) 'npm.cmd'
         if (-not (Test-Path $npmCmd)) { $npmCmd = 'npm.cmd' }  # nvm / non-standard layouts: use PATH
-        & $npmCmd install --omit=dev --no-audit --no-fund 2>&1 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+        if (Test-Path (Join-Path $BridgeDir 'package-lock.json')) {
+            & $npmCmd ci --omit=dev --no-audit --no-fund 2>&1 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+        } else {
+            & $npmCmd install --omit=dev --no-audit --no-fund 2>&1 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+        }
         # npm failures don't throw in PowerShell; the exit code is the only signal.
         $ok = ($LASTEXITCODE -eq 0)
     } catch {

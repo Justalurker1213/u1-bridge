@@ -1,4 +1,5 @@
 # Build the release ZIP on Windows: dist\u1-bridge-v<version>.zip
+# Bundles bridge-node with esbuild so users need zero `npm install`.
 # (Same contents as scripts/make-release.sh; version from bridge-node\package.json.)
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
@@ -8,6 +9,9 @@ New-Item -ItemType Directory -Force -Path "$repo\dist" | Out-Null
 $zipPath = "$repo\dist\$name.zip"
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 
+& node "$repo\bridge-node\build.js"
+if ($LASTEXITCODE -ne 0) { throw "bridge-node/build.js failed" }
+
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -15,7 +19,7 @@ $topItems = @(
     "install.bat", "uninstall.bat",
     "install.sh", "uninstall.sh",
     "README.md", "LICENSE",
-    "bridge-node", "files"
+    "files"
 )
 # never shipped
 $skipNames = @("node_modules", "dist", "test", ".git", "package-lock.json")
@@ -40,6 +44,11 @@ try {
             }
             foreach ($f in $files) { Add-FileToZip $f.FullName ($item + "\" + $f.FullName.Substring($abs.Length + 1)) }
         }
+    }
+    # Stage the self-contained esbuild output as bridge-node/
+    $distDir = Join-Path $repo "bridge-node\dist"
+    Get-ChildItem $distDir -Recurse -File | ForEach-Object {
+        Add-FileToZip $_.FullName ("bridge-node\" + $_.FullName.Substring($distDir.Length + 1))
     }
 } finally {
     $zip.Dispose()

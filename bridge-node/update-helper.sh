@@ -120,14 +120,19 @@ if [ -d "$WEB_SRC" ]; then
     rm -rf "$NEW/web"
     cp -a "$WEB_SRC" "$NEW/web" || fail "Could not copy the new Device tab files"
 fi
-# Reuse the installed dependencies; npm then only fetches what changed.
-[ -d "$BRIDGE/node_modules" ] && cp -a "$BRIDGE/node_modules" "$NEW/node_modules"
-NPM="$(dirname "$NODE")/npm"
-[ -x "$NPM" ] || NPM="$(command -v npm)"
-[ -n "$NPM" ] || fail "npm not found"
-status installing "Installing dependencies"
-if ! (cd "$NEW" && "$NPM" install --omit=dev --no-audit --no-fund) >> "$LOG" 2>&1; then
-    fail "npm install failed (details in update-install.log). The current Bridge was not changed."
+# Pre-bundled release ZIPs need no npm install; source packages fall back to npm.
+if grep -q '"bundled"[[:space:]]*:[[:space:]]*true' "$NEW/package.json" 2>/dev/null; then
+    log "Pre-bundled release; skipping npm install"
+else
+    # Reuse the installed dependencies; npm then only fetches what changed.
+    [ -d "$BRIDGE/node_modules" ] && cp -a "$BRIDGE/node_modules" "$NEW/node_modules"
+    NPM="$(dirname "$NODE")/npm"
+    [ -x "$NPM" ] || NPM="$(command -v npm)"
+    [ -n "$NPM" ] || fail "npm not found"
+    status installing "Installing dependencies"
+    if ! (cd "$NEW" && "$NPM" install --omit=dev --no-audit --no-fund) >> "$LOG" 2>&1; then
+        fail "npm install failed (details in update-install.log). The current Bridge was not changed."
+    fi
 fi
 chmod +x "$NEW/start-bridge.sh" "$NEW/update-helper.sh" 2>/dev/null
 

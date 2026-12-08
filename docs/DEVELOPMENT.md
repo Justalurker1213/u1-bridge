@@ -95,10 +95,10 @@ CI (`.github/workflows/ci.yml`) runs lint, all three test suites, a shell syntax
 
 ## Releasing
 
-1. Update the version in `bridge-node/package.json` and the installer banners: `git grep -n "<old version>"` (the Bridge and the Device tab read it from `package.json`).
+1. Update the version in `bridge-node/package.json` (all Windows and Linux installers read it from there automatically).
 2. Move the changes under a new heading in `CHANGELOG.md`.
 3. Merge to `main`, then on GitHub: **Releases → Draft a new release**, tag `v<version>` on `main`, paste the changelog entry, **Publish**.
-4. The release workflow runs the tests, builds `u1-bridge-v<version>.zip` (`scripts/make-release.sh`; `scripts/make-zip.ps1` does the same on Windows) and attaches it.
+4. The release workflow runs the tests, bundles `server.js` and `setup-wizard.js` with `esbuild` (`scripts/make-release.sh`; `scripts/make-zip.ps1` does the same on Windows) so installs/updates require no `npm install`, builds `u1-bridge-v<version>.zip` and attaches it.
 
 Installed Bridges find the release through the ZIP's name, so the asset name must stay `u1-bridge-v<version>.zip`. A release without the ZIP (workflow still running) is ignored until it's attached.
 

@@ -1,5 +1,6 @@
 #!/bin/bash
 # Build the release ZIP: dist/u1-bridge-v<version>.zip
+# Bundles bridge-node with esbuild so users need zero `npm install`.
 # Everything sits in one top-level folder so it unzips cleanly. Version comes
 # from bridge-node/package.json. Needs: zip, node.
 set -euo pipefail
@@ -10,11 +11,14 @@ NAME="u1-bridge-v${VERSION}"
 STAGE="$(mktemp -d)/$NAME"
 OUT="dist/${NAME}.zip"
 
+# Build self-contained bridge-node/dist (server.js, setup-wizard.js, helpers, package.json)
+node bridge-node/build.js
+
 ITEMS=(
   install.bat uninstall.bat
   install.sh uninstall.sh
   README.md LICENSE
-  bridge-node files
+  files
 )
 
 mkdir -p "$STAGE" dist
@@ -22,9 +26,8 @@ for item in "${ITEMS[@]}"; do
   [ -e "$item" ] || { echo "missing: $item" >&2; exit 1; }
   cp -R "$item" "$STAGE/"
 done
-# Never ship dependencies, build output or local test files
-rm -rf "$STAGE/bridge-node/node_modules" "$STAGE/bridge-node/dist" "$STAGE/bridge-node/test" \
-       "$STAGE/bridge-node/package-lock.json" "$STAGE/files/web/dist"
+cp -R bridge-node/dist "$STAGE/bridge-node"
+rm -rf "$STAGE/files/web/dist"
 chmod +x "$STAGE"/*.sh "$STAGE/files/scripts"/*.sh "$STAGE/bridge-node/start-bridge.sh" "$STAGE/bridge-node/update-helper.sh"
 
 # Windows batch files must be CRLF (they may come from an LF checkout)

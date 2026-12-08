@@ -1,8 +1,10 @@
 #!/bin/bash
-# U1 Bridge v1.2.0 - Linux Uninstaller
+# U1 Bridge - Linux Uninstaller (version read from bridge-node/package.json)
 set -e
 
-VERSION="1.2.0"
+PKG_DIR="$(cd "$(dirname "$0")" && pwd)"
+VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$PKG_DIR/bridge-node/package.json" 2>/dev/null | head -n 1)"
+[ -n "$VERSION" ] || VERSION="dev"
 BRIDGE_PORT=13628
 
 # Colors

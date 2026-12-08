@@ -36,8 +36,26 @@ jobs:
         run: npm run test:browser
       - name: Shell script syntax
         run: for f in *.sh files/scripts/*.sh bridge-node/*.sh scripts/*.sh; do bash -n "$f" || exit 1; done
-      - name: Build release ZIP
-        run: ./scripts/make-release.sh
+      - name: Build release ZIP and smoke-test bundled Bridge (no node_modules)
+        run: |
+          ./scripts/make-release.sh
+          TMP=$(mktemp -d)
+          unzip -q dist/u1-bridge-v*.zip -d "$TMP"
+          PKG=$(ls -d "$TMP"/u1-bridge-v*)
+          cp -R "$PKG/files/web" "$PKG/bridge-node/web"
+          BRIDGE_PORT=14321 BRIDGE_CONFIG_DIR="$TMP/cfg" node "$PKG/bridge-node/server.js" &
+          PID=$!
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:14321/api/bridge/config | grep -q '"version"'; then
+              kill "$PID" && wait "$PID" || true
+              rm -rf "$TMP"
+              exit 0
+            fi
+            sleep 0.2
+          done
+          kill "$PID" 2>/dev/null || true
+          echo "::error::Bundled server.js did not start without node_modules"
+          exit 1
 
   windows:
     runs-on: windows-latest
@@ -56,7 +74,7 @@ jobs:
             foreach ($e in $errors) { Write-Host "::error file=$($_.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
           }
           # Scripts run by Windows PowerShell 5.1 without a BOM must stay ASCII
-          foreach ($f in @("bridge-node\update-helper.ps1", "bridge-node\watchdog.ps1")) {
+          foreach ($f in @("bridge-node\update-helper.ps1", "bridge-node\watchdog.ps1", "bridge-node\test\windows\update-helper.test.ps1")) {
             $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $f))
             if ($bytes | Where-Object { $_ -gt 127 }) { Write-Host "::error file=$f::non-ASCII characters"; $failed = $true }
           }
