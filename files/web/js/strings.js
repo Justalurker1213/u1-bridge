@@ -36,7 +36,7 @@ about_tips:'Tips',about_tip1:'Auto-match picks a toolhead with the same filament
 about_github:'View on GitHub',
 about_repo_url:'Repository URL:',
 
-about_author:'Authors',about_ai:'Built with AI',about_ai_text:'U1 Bridge is built by Claude, Anthropic\'s AI model, under the maintainer\'s direction. The original project was developed with ByteDance\'s Solo, using Zhipu AI\'s GLM-5.1 & 5.2.',
+about_author:'Authors',about_ai:'Built with AI',about_ai_text:'U1 Bridge is built with Claude (Anthropic) and Google Antigravity, under the maintainer\'s direction. The original project was developed with ByteDance\'s Solo, using Zhipu AI\'s GLM-5.1 & 5.2.',
 about_license:'Open Source License',about_license_text:'This project is licensed under AGPL-3.0. It references or incorporates code from the following open-source projects:',
 gcode_convert:'Convert'
 };
