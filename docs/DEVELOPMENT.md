@@ -12,10 +12,10 @@ BambuStudio ── print_host = http://127.0.0.1:13628 ──> Bridge (Node.js) 
 
 | Part | Where | What it does |
 |---|---|---|
-| Profiles | `Snapmaker.json`, `Snapmaker/` | Printer, process and filament presets copied into BambuStudio's `resources/profiles` |
+| Profiles | `files/profiles/` | `Snapmaker.json` and `Snapmaker/` printer, process and filament presets copied into BambuStudio's `resources/profiles` |
 | Bridge | `bridge-node/` | Receives BambuStudio's uploads, talks to the printer, serves the Device tab |
-| Device tab | `bridge/web/` | The control panel BambuStudio shows for the U1 (`webui.html`, `js/`, `css/`); Spools page; Convert tab |
-| Installers | `install*.ps1/.bat`, `install.sh`, `install-common.psm1`, `configure.*`, `reinstall.*`, `uninstall.*` | Copy profiles and the Bridge, set BambuStudio's print host, set up auto-start |
+| Device tab | `files/web/` | The control panel BambuStudio shows for the U1 (`webui.html`, `js/`, `css/`); Spools page; Convert tab |
+| Installers | `install.bat`, `uninstall.bat`, `install.sh`, `uninstall.sh`, `files/scripts/` | Copy profiles and the Bridge, set BambuStudio's print host, set up auto-start |
 | Updater | `bridge-node/updater.js`, `update-helper.ps1/.sh` | Check for updates / Update now (see below) |
 
 ### A print, end to end
@@ -54,7 +54,7 @@ There is no separate pop-up window: confirmation is always in the Device tab.
 
 Feature modules at the top level: `spoolman.js`, `plate.js`, `filament_temps.js`, `filament_sync.js`, `gcode_convert.js`, `updater.js`, `upload_status.js`, `security.js`, `netUtils.js`, `setup-wizard.js`.
 
-### Device tab (`bridge/web/`)
+### Device tab (`files/web/`)
 
 Plain scripts, no modules and no build step, loaded in this order by `webui.html`: `js/strings.js` (all text; `t(key)` and `data-i18n` attributes), `core.js` (JSONP helpers, escaping), `device.js`, `print-dialog.js`, `updates.js`, `status.js`, `settings.js`, and `main.js` last (the only code that runs at load). They share globals, so a function can be used from any later file and from `onclick=""`. Styles are in `css/webui.css`. `gcvt.js/.css` is the Convert tab, `device_extras.js` the extra controls, `spoolman.html` the Spools page.
 
@@ -98,7 +98,7 @@ CI (`.github/workflows/ci.yml`) runs lint, all three test suites, a shell syntax
 1. Update the version in `bridge-node/package.json` and the installer banners: `git grep -n "<old version>"` (the Bridge and the Device tab read it from `package.json`).
 2. Move the changes under a new heading in `CHANGELOG.md`.
 3. Merge to `main`, then on GitHub: **Releases → Draft a new release**, tag `v<version>` on `main`, paste the changelog entry, **Publish**.
-4. The release workflow runs the tests, builds `u1-bridge-v<version>.zip` (`scripts/make-release.sh`; `make-zip.ps1` does the same on Windows) and attaches it.
+4. The release workflow runs the tests, builds `u1-bridge-v<version>.zip` (`scripts/make-release.sh`; `scripts/make-zip.ps1` does the same on Windows) and attaches it.
 
 Installed Bridges find the release through the ZIP's name, so the asset name must stay `u1-bridge-v<version>.zip`. A release without the ZIP (workflow still running) is ignored until it's attached.
 

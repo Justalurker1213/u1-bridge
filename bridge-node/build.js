@@ -4,7 +4,7 @@ const fs = require("fs");
 
 const OUT_DIR = path.join(__dirname, "dist");
 const SRC_PKG = require("./package.json");
-const WEB_DIR = path.resolve(__dirname, "..", "bridge", "web");
+const WEB_DIR = path.resolve(__dirname, "..", "files", "web");
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 

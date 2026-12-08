@@ -1,6 +1,6 @@
 # U1 Bridge
 
-Snapmaker U1 support for BambuStudio: profiles, a Node.js Bridge (`bridge-node/`) that BambuStudio uploads prints to, and the Device tab WebUI (`bridge/web/`). Read `docs/DEVELOPMENT.md` for the architecture; `traps.md` explains past bugs (cite `#NNN` when one applies).
+Snapmaker U1 support for BambuStudio: profiles (`files/profiles/`), a Node.js Bridge (`bridge-node/`) that BambuStudio uploads prints to, and the Device tab WebUI (`files/web/`). Read `docs/DEVELOPMENT.md` for the architecture; `traps.md` explains past bugs (cite `#NNN` when one applies).
 
 ## Workflow
 - Work on a branch and open a pull request to `main`; never push to a branch whose PR is already merged.

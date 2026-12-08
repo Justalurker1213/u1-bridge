@@ -27,6 +27,6 @@ const BRIDGE_DIR = path.resolve(__dirname, "..");
 const PROJECT_DIR = path.resolve(__dirname, "..", "..");
 const WEB_DIR = fs.existsSync(path.join(BRIDGE_DIR, "web", "webui.html"))
   ? path.join(BRIDGE_DIR, "web")
-  : path.join(PROJECT_DIR, "bridge", "web");
+  : path.join(PROJECT_DIR, "files", "web");
 
 module.exports = { BRIDGE_VERSION, DEFAULT_PORT, MOONRAKER_TIMEOUT, APPDATA_DIR, CONFIG_FILE, LOG_FILE, BRIDGE_DIR, PROJECT_DIR, WEB_DIR };

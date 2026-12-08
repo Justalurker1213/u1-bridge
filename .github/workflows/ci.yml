@@ -35,7 +35,7 @@ jobs:
         working-directory: bridge-node
         run: npm run test:browser
       - name: Shell script syntax
-        run: for f in *.sh bridge-node/*.sh scripts/*.sh; do bash -n "$f" || exit 1; done
+        run: for f in *.sh files/scripts/*.sh bridge-node/*.sh scripts/*.sh; do bash -n "$f" || exit 1; done
       - name: Build release ZIP
         run: ./scripts/make-release.sh
 

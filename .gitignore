@@ -4,9 +4,8 @@ Thumbs.db
 *.pyc
 *.zip
 .trae/
-bridge/web/dist/
-bridge/bridge_config.json
-bridge/python/
+files/web/dist/
+files/bridge_config.json
 bridge-node/node_modules/
 bridge-node/dist/
 bridge-node/package-lock.json

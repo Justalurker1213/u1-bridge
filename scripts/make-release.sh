@@ -11,12 +11,10 @@ STAGE="$(mktemp -d)/$NAME"
 OUT="dist/${NAME}.zip"
 
 ITEMS=(
-  install.bat install-console.bat install-gui.ps1 install.ps1 install-common.psm1
-  configure.bat configure.ps1 configure.sh
-  reinstall.bat uninstall.bat uninstall.ps1
-  install.sh reinstall.sh uninstall.sh
-  Snapmaker.json Snapmaker bridge bridge-node
-  README.md CHANGELOG.md traps.md LICENSE
+  install.bat uninstall.bat
+  install.sh uninstall.sh
+  README.md LICENSE
+  bridge-node files
 )
 
 mkdir -p "$STAGE" dist
@@ -26,11 +24,11 @@ for item in "${ITEMS[@]}"; do
 done
 # Never ship dependencies, build output or local test files
 rm -rf "$STAGE/bridge-node/node_modules" "$STAGE/bridge-node/dist" "$STAGE/bridge-node/test" \
-       "$STAGE/bridge-node/package-lock.json" "$STAGE/bridge/web/dist"
-chmod +x "$STAGE"/*.sh "$STAGE/bridge-node/start-bridge.sh"
+       "$STAGE/bridge-node/package-lock.json" "$STAGE/files/web/dist"
+chmod +x "$STAGE"/*.sh "$STAGE/files/scripts"/*.sh "$STAGE/bridge-node/start-bridge.sh" "$STAGE/bridge-node/update-helper.sh"
 
 # Windows batch files must be CRLF (they may come from an LF checkout)
-for f in "$STAGE"/*.bat; do
+for f in "$STAGE"/*.bat "$STAGE/files/scripts"/*.bat; do
   sed -i 's/\r$//; s/$/\r/' "$f"
 done
 

@@ -604,8 +604,10 @@ function Copy-ProfilesToBambuDir {
         [Parameter(Mandatory)][string]$PkgDir,
         [Parameter(Mandatory)][string]$BambuDir
     )
+    $profilesSrc = Join-Path $PkgDir "files\profiles"
+    if (-not (Test-Path (Join-Path $profilesSrc "Snapmaker.json"))) { $profilesSrc = $PkgDir }
     try {
-        Copy-Item "$PkgDir\Snapmaker.json" "$BambuDir\resources\profiles\Snapmaker.json" -Force
+        Copy-Item "$profilesSrc\Snapmaker.json" "$BambuDir\resources\profiles\Snapmaker.json" -Force
         Write-Host "  Snapmaker.json" -ForegroundColor Green
     } catch {
         Write-Host "  [X] Failed to copy Snapmaker.json" -ForegroundColor Red
@@ -620,7 +622,7 @@ function Copy-ProfilesToBambuDir {
         if (Test-Path $targetDir) {
             Remove-Item $targetDir -Recurse -Force
         }
-        Copy-Item "$PkgDir\Snapmaker" "$BambuDir\resources\profiles\Snapmaker" -Recurse -Force
+        Copy-Item "$profilesSrc\Snapmaker" "$BambuDir\resources\profiles\Snapmaker" -Recurse -Force
         $fileCount = (Get-ChildItem "$targetDir" -Recurse -Filter "*.json").Count
         Write-Host "  Snapmaker\ directory ($fileCount files)" -ForegroundColor Green
     } catch {
