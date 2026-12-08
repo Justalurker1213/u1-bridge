@@ -9,7 +9,7 @@ const js = fromBridge("@eslint/js");
 const globals = fromBridge("globals");
 
 module.exports = [
-  { ignores: ["**/node_modules/**", "**/dist/**", "Snapmaker/**", "bridge/web/dist/**"] },
+  { ignores: ["**/node_modules/**", "**/dist/**", "files/profiles/**", "files/web/dist/**"] },
   js.configs.recommended,
   {
     files: ["bridge-node/**/*.js", "eslint.config.js", "scripts/**/*.js"],
@@ -20,7 +20,7 @@ module.exports = [
     },
   },
   {
-    files: ["bridge/web/**/*.js"],
+    files: ["files/web/**/*.js"],
     languageOptions: { ecmaVersion: 2017, sourceType: "script", globals: { ...globals.browser } },
     rules: {
       "no-undef": "off",

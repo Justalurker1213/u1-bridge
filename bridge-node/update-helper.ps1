@@ -54,7 +54,9 @@ Write-Host "    Snapmaker U1 Bridge - update to v$Version" -ForegroundColor Cyan
 Write-Host "  ======================================================" -ForegroundColor Cyan
 Write-Host ""
 
-if (-not (Test-Path (Join-Path $PkgDir "install.ps1"))) {
+$installScript = Join-Path $PkgDir "files\scripts\install.ps1"
+if (-not (Test-Path $installScript)) { $installScript = Join-Path $PkgDir "install.ps1" }
+if (-not (Test-Path $installScript)) {
     Stop-WithError "The downloaded package is incomplete (install.ps1 missing): $PkgDir"
 }
 
@@ -96,7 +98,7 @@ $installArgs = @{ Unattended = $true; AllowNodeDownload = $true; AutoStart = $au
 if ($BambuDir) { $installArgs.BambuDir = $BambuDir }
 $code = 1
 try {
-    & (Join-Path $PkgDir "install.ps1") @installArgs *>&1 | Tee-Object -FilePath $installLog
+    & $installScript @installArgs *>&1 | Tee-Object -FilePath $installLog
     $code = $LASTEXITCODE
 } catch {
     Add-Content -Path $installLog -Value "Installer error: $_"

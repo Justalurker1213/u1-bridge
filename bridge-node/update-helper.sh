@@ -114,9 +114,11 @@ log "=== Update to v$UPD_VERSION (package $UPD_PKG_DIR, bridge $BRIDGE, systemd=
 status installing "Preparing v$UPD_VERSION"
 rm -rf "$NEW"
 cp -a "$UPD_PKG_DIR/bridge-node" "$NEW" || fail "Could not copy the new Bridge files"
-if [ -d "$UPD_PKG_DIR/bridge/web" ]; then
+WEB_SRC="$UPD_PKG_DIR/files/web"
+[ -d "$WEB_SRC" ] || WEB_SRC="$UPD_PKG_DIR/bridge/web"
+if [ -d "$WEB_SRC" ]; then
     rm -rf "$NEW/web"
-    cp -a "$UPD_PKG_DIR/bridge/web" "$NEW/web" || fail "Could not copy the new Device tab files"
+    cp -a "$WEB_SRC" "$NEW/web" || fail "Could not copy the new Device tab files"
 fi
 # Reuse the installed dependencies; npm then only fetches what changed.
 [ -d "$BRIDGE/node_modules" ] && cp -a "$BRIDGE/node_modules" "$NEW/node_modules"

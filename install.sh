@@ -391,12 +391,15 @@ fi
 # ─── [6/10] Installing profiles ───
 white "  [6/10] Installing profiles..."
 
+PROFILES_SRC="$PKG_DIR/files/profiles"
+[ -f "$PROFILES_SRC/Snapmaker.json" ] || PROFILES_SRC="$PKG_DIR"
+
 if [ "$BAMBU_MODE" = "flatpak" ]; then
     # Flatpak: install to resources/profiles/ with sudo (vendor list is read from here)
     yellow "  Flatpak mode: installing profiles to resources/profiles/ (requires sudo)"
-    if sudo cp -f "$PKG_DIR/Snapmaker.json" "$BAMBU_PROFILES_DIR/Snapmaker.json" 2>/dev/null; then
+    if sudo cp -f "$PROFILES_SRC/Snapmaker.json" "$BAMBU_PROFILES_DIR/Snapmaker.json" 2>/dev/null; then
         sudo rm -rf "$BAMBU_PROFILES_DIR/Snapmaker"
-        sudo cp -rf "$PKG_DIR/Snapmaker" "$BAMBU_PROFILES_DIR/Snapmaker"
+        sudo cp -rf "$PROFILES_SRC/Snapmaker" "$BAMBU_PROFILES_DIR/Snapmaker"
         FILE_COUNT=$(find "$BAMBU_PROFILES_DIR/Snapmaker" -name "*.json" 2>/dev/null | wc -l)
         green "  Snapmaker.json"
         green "  Snapmaker/ directory ($FILE_COUNT files)"
@@ -405,15 +408,15 @@ if [ "$BAMBU_MODE" = "flatpak" ]; then
         yellow "  Re-run install.sh after BambuStudio updates."
     else
         red "  [!] sudo failed. Cannot write to $BAMBU_PROFILES_DIR"
-        red "  Please run: sudo cp -r Snapmaker* $BAMBU_PROFILES_DIR/"
+        red "  Please run: sudo cp -r \"$PROFILES_SRC\"/Snapmaker* \"$BAMBU_PROFILES_DIR/\""
         VERIFY_OK=false
     fi
     # Also copy to system/ as backup
     USER_PROFILES="$BAMBU_CONFIG_DIR/system"
     mkdir -p "$USER_PROFILES"
-    cp -f "$PKG_DIR/Snapmaker.json" "$USER_PROFILES/Snapmaker.json"
+    cp -f "$PROFILES_SRC/Snapmaker.json" "$USER_PROFILES/Snapmaker.json"
     rm -rf "$USER_PROFILES/Snapmaker"
-    cp -rf "$PKG_DIR/Snapmaker" "$USER_PROFILES/Snapmaker"
+    cp -rf "$PROFILES_SRC/Snapmaker" "$USER_PROFILES/Snapmaker"
 
 elif [ "$BAMBU_MODE" = "appimage" ]; then
     # AppImage: install profiles to user config system directory as fallback
@@ -424,9 +427,9 @@ elif [ "$BAMBU_MODE" = "appimage" ]; then
 
     USER_PROFILES="$BAMBU_CONFIG_DIR/system"
     mkdir -p "$USER_PROFILES"
-    cp -f "$PKG_DIR/Snapmaker.json" "$USER_PROFILES/Snapmaker.json"
+    cp -f "$PROFILES_SRC/Snapmaker.json" "$USER_PROFILES/Snapmaker.json"
     rm -rf "$USER_PROFILES/Snapmaker"
-    cp -rf "$PKG_DIR/Snapmaker" "$USER_PROFILES/Snapmaker"
+    cp -rf "$PROFILES_SRC/Snapmaker" "$USER_PROFILES/Snapmaker"
     FILE_COUNT=$(find "$USER_PROFILES/Snapmaker" -name "*.json" 2>/dev/null | wc -l)
     green "  Snapmaker.json"
     green "  Snapmaker/ directory ($FILE_COUNT files)"
@@ -435,13 +438,13 @@ else
     # Directory or extracted: install to resources/profiles/
     if [ ! -w "$BAMBU_PROFILES_DIR" ]; then
         yellow "  [!] resources/profiles/ is not writable, trying sudo..."
-        sudo cp -f "$PKG_DIR/Snapmaker.json" "$BAMBU_PROFILES_DIR/Snapmaker.json"
+        sudo cp -f "$PROFILES_SRC/Snapmaker.json" "$BAMBU_PROFILES_DIR/Snapmaker.json"
         sudo rm -rf "$BAMBU_PROFILES_DIR/Snapmaker"
-        sudo cp -rf "$PKG_DIR/Snapmaker" "$BAMBU_PROFILES_DIR/Snapmaker"
+        sudo cp -rf "$PROFILES_SRC/Snapmaker" "$BAMBU_PROFILES_DIR/Snapmaker"
     else
-        cp -f "$PKG_DIR/Snapmaker.json" "$BAMBU_PROFILES_DIR/Snapmaker.json"
+        cp -f "$PROFILES_SRC/Snapmaker.json" "$BAMBU_PROFILES_DIR/Snapmaker.json"
         rm -rf "$BAMBU_PROFILES_DIR/Snapmaker"
-        cp -rf "$PKG_DIR/Snapmaker" "$BAMBU_PROFILES_DIR/Snapmaker"
+        cp -rf "$PROFILES_SRC/Snapmaker" "$BAMBU_PROFILES_DIR/Snapmaker"
     fi
     FILE_COUNT=$(find "$BAMBU_PROFILES_DIR/Snapmaker" -name "*.json" 2>/dev/null | wc -l)
     green "  Snapmaker.json"
@@ -454,7 +457,8 @@ fi  # end of "if BAMBU_MODE != skip"
 white "  [7/10] Installing Bridge Server (Node.js)..."
 
 BRIDGE_SRC="$PKG_DIR/bridge-node"
-WEB_SRC="$PKG_DIR/bridge/web"
+WEB_SRC="$PKG_DIR/files/web"
+[ -d "$WEB_SRC" ] || WEB_SRC="$PKG_DIR/bridge/web"
 BRIDGE_INSTALL_DIR="$BRIDGE_DATA_DIR/bridge"
 
 if [ ! -d "$BRIDGE_SRC" ]; then

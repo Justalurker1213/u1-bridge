@@ -44,11 +44,12 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
-$pkgDir = $PSScriptRoot
+$scriptsDir = $PSScriptRoot
+$pkgDir = Split-Path -Parent (Split-Path -Parent $scriptsDir)
 # Files unzipped from a download carry the "from the internet" mark, which can
 # make Windows block the scripts the installer runs. Clear it for this folder.
 try { Get-ChildItem -Path $pkgDir -Recurse -File | Unblock-File -ErrorAction SilentlyContinue } catch { }
-Import-Module "$pkgDir\install-common.psm1"
+Import-Module "$scriptsDir\install-common.psm1"
 Write-Diag "Elevated; module loaded"
 Set-InstallerUnattended -AllowNodeDownload $true   # never block on console prompts
 $Version = "1.1.0"
@@ -259,7 +260,7 @@ function Start-Install {
     $autoStart = if ($chkAutoStart.Checked) { "yes" } else { "no" }
     $bambuDir = $txtBambu.Text.TrimEnd('\')
     $q = { param($v) "'" + $v.Replace("'", "''") + "'" }   # PowerShell single-quote escaping
-    $cmd = "& $(& $q "$pkgDir\install.ps1") -Unattended -AllowNodeDownload -BambuDir $(& $q $bambuDir) -AutoStart $autoStart *> $(& $q $state.LogFile); exit `$LASTEXITCODE"
+    $cmd = "& $(& $q "$scriptsDir\install.ps1") -Unattended -AllowNodeDownload -BambuDir $(& $q $bambuDir) -AutoStart $autoStart *> $(& $q $state.LogFile); exit `$LASTEXITCODE"
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = "powershell.exe"
     $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -Command `"$($cmd.Replace('"', '\"'))`""

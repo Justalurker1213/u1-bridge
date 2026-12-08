@@ -26,7 +26,8 @@ try {
     exit 1
 }
 
-$pkgDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$scriptsDir = $PSScriptRoot
+$pkgDir = Split-Path -Parent (Split-Path -Parent $scriptsDir)
 
 Write-Host "  [1/10] Detecting BambuStudio..." -ForegroundColor White
 $bambuDir = if ($BambuDir) { $BambuDir.TrimEnd('\') } else { Find-BambuStudioDir -DetectionMode Install }
@@ -102,7 +103,7 @@ try {
 Write-Host "  [7/10] Installing Bridge Server (Node.js)..." -ForegroundColor White
 $bridgeSrc = "$pkgDir\bridge-node"
 $bridgeDst = "$bambuDir\bridge"
-$webSrc = "$pkgDir\bridge\web"
+$webSrc = "$pkgDir\files\web"
 
 if (-not (Test-Path $bridgeSrc)) {
     Write-Host "  Bridge source not found, skipping Bridge installation" -ForegroundColor Yellow
@@ -176,7 +177,7 @@ if (-not (Test-Path $bridgeSrc)) {
             Write-Host "  Auto-start off. Re-run install.bat or configure.bat to start it again." -ForegroundColor DarkGray
         }
 
-        $legacyConfig = "$pkgDir\bridge\bridge_config.json"
+        $legacyConfig = "$pkgDir\files\bridge_config.json"
         if (Test-Path $legacyConfig) {
             $bridgeConfigDir = "$env:APPDATA\BambuStudio-Bridge"
             Copy-Item $legacyConfig "$bridgeConfigDir\bridge_config.json" -Force

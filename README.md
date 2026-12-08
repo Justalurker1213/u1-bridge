@@ -31,7 +31,7 @@ Double-click **`install.bat`** and approve the administrator prompt (the profile
 5. **Spoolman** (optional): enter your Spoolman address, **Connect**, and pick the spool on each toolhead.
 6. **Almost done:** review your settings, then **Finish** saves, restarts the Bridge and opens it in your browser.
 
-Prefer a terminal? `install-console.bat` asks the same questions in a console window.
+Prefer a terminal? `files\scripts\install-console.bat` asks the same questions in a console window.
 
 ### Linux
 
@@ -50,7 +50,7 @@ The installer finds BambuStudio (.deb, folder install or AppImage), adds the pro
 
 ### Changing settings later
 
-Run `configure.bat` (Windows) or `./configure.sh` (Linux) for all settings, or e.g. `configure.bat printer` / `spoolman` for one section. The connection can also be changed from the gear icon at the top of the Device tab.
+Run `files\scripts\configure.bat` (Windows) or `./files/scripts/configure.sh` (Linux) for all settings, or e.g. `files\scripts\configure.bat printer` / `spoolman` for one section. The connection can also be changed from the gear icon at the top of the Device tab.
 
 Where things live:
 
@@ -59,7 +59,7 @@ Where things live:
 | Bridge | `<BambuStudio folder>\bridge\` | `~/.local/share/BambuStudio-Bridge/bridge/` |
 | Settings and `bridge.log` | `%APPDATA%\BambuStudio-Bridge\` | `~/.config/BambuStudio-Bridge/` |
 
-After installing you can delete the unzipped folder (keep `configure.bat`, `configure.ps1` and `install-common.psm1` if you want to re-run setup from there).
+After installing you can delete the unzipped folder (keep it if you want to run `files\scripts\configure.bat` or `uninstall.bat` later).
 
 ---
 
@@ -107,11 +107,11 @@ The Bridge checks this project's releases shortly after it starts and every 6 ho
 The Bridge downloads the release, checks it against GitHub's checksum, and then:
 
 - **Windows:** approve the Windows permission prompt with your own account. A small window waits for you to **close BambuStudio**, installs the update (your settings and auto-start choice are kept), and offers to reopen BambuStudio. To cancel, close that window before closing BambuStudio.
-- **Linux:** the new Bridge is prepared next to the current one and the Bridge restarts on it; the page reloads when it's back. If the new version doesn't start, the previous one is put back. Printer profiles aren't changed (they may need `sudo`): if the release notes mention profile changes, also run `./reinstall.sh` from the release ZIP.
+- **Linux:** the new Bridge is prepared next to the current one and the Bridge restarts on it; the page reloads when it's back. If the new version doesn't start, the previous one is put back. Printer profiles aren't changed (they may need `sudo`): if the release notes mention profile changes, also run `./files/scripts/reinstall.sh` from the release ZIP.
 
 Updates can only be started on the computer the Bridge runs on. The result shows in About afterwards; details are in `update/update-install.log` in the settings folder.
 
-You can always update by hand: download the ZIP and run **`reinstall.bat`** / **`./reinstall.sh`** (keeps your settings, no questions), or `install.bat` / `./install.sh` to go through setup again.
+You can always update by hand: download the ZIP and run **`files\scripts\reinstall.bat`** / **`./files/scripts/reinstall.sh`** (keeps your settings, no questions), or `install.bat` / `./install.sh` to go through setup again.
 
 ---
 
@@ -135,7 +135,7 @@ The U1's stock firmware can't run Moonraker's own Spoolman support, so the Bridg
 
 **The Snapmaker U1 doesn't appear in BambuStudio.** Close BambuStudio completely (check it isn't still running) and reopen it. If it still isn't there, run the installer again.
 
-**I only see 2 filaments, or the U1 profiles vanished after a BambuStudio update.** Run `reinstall.bat` / `./reinstall.sh`; it restores the profiles and clears BambuStudio's filament cache. Your own presets are kept.
+**I only see 2 filaments, or the U1 profiles vanished after a BambuStudio update.** Run `files\scripts\reinstall.bat` / `./files/scripts/reinstall.sh` (or `install.bat` / `./install.sh`); it restores the profiles and clears BambuStudio's filament cache. Your own presets are kept.
 
 **Clicking Print starts printing without Confirm Print, or nothing happens.** Check that the Bridge is running: open `http://127.0.0.1:13628` in a browser. Check that the printer's **print host** in BambuStudio is `http://127.0.0.1:13628` (the installer sets it). Look at `bridge.log` in the settings folder, or the **Debug** tab.
 

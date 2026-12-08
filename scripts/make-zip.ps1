@@ -1,7 +1,7 @@
 # Build the release ZIP on Windows: dist\u1-bridge-v<version>.zip
 # (Same contents as scripts/make-release.sh; version from bridge-node\package.json.)
 $ErrorActionPreference = "Stop"
-$repo = $PSScriptRoot
+$repo = Split-Path -Parent $PSScriptRoot
 $version = (Get-Content "$repo\bridge-node\package.json" -Raw | ConvertFrom-Json).version
 $name = "u1-bridge-v$version"
 New-Item -ItemType Directory -Force -Path "$repo\dist" | Out-Null
@@ -12,13 +12,10 @@ Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $topItems = @(
-    "install.bat", "install-console.bat", "install-gui.ps1", "install.ps1", "install-common.psm1",
-    "configure.bat", "configure.ps1", "configure.sh",
-    "reinstall.bat", "uninstall.bat", "uninstall.ps1",
-    "install.sh", "reinstall.sh", "uninstall.sh",
-    "Snapmaker.json", "Snapmaker",
-    "bridge", "bridge-node",
-    "README.md", "CHANGELOG.md", "traps.md", "LICENSE"
+    "install.bat", "uninstall.bat",
+    "install.sh", "uninstall.sh",
+    "README.md", "LICENSE",
+    "bridge-node", "files"
 )
 # never shipped
 $skipNames = @("node_modules", "dist", "test", ".git", "package-lock.json")
