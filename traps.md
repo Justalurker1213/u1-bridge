@@ -1320,3 +1320,10 @@ The camera went through many rounds of iterative fixes; the core chain: `camera.
 **Root Cause**: `ws` v8 passes every incoming message as a Buffer, and `ws.send(buffer)` sends a **binary** frame. The Bridge forwarded Moonraker's text frames as-is, so browsers received Blobs, which `JSON.parse(e.data)` can't read
 **Solution** (U1 Bridge 1.1.0, lib/websocket.js): forward with the original frame type both ways (`(data, isBinary) => send(data, { binary: isBinary })`, also for messages queued before Moonraker connects). e2e test `the Device tab WebSocket passes printer messages through as text` fails without the fix
 
+---
+
+#172 ✅
+**Symptom**: Updating on Windows (1.0.0/1.1.0) opened a PowerShell window that waited for you to close BambuStudio yourself and then asked "Reopen BambuStudio now? (Y/n)"
+**Root Cause**: By design at the time: the installer must not run while BambuStudio is open (it rewrites `BambuStudio.conf` on exit), and the helper, running elevated, left closing and reopening to the user
+**Solution** (U1 Bridge 1.2.0): the Bridge starts `update-helper.ps1` with `-WindowStyle Hidden` (and the helper hides its own console too, because 1.1.0's launcher starts it visible and the new package's helper is the one that runs). It waits a few seconds so the Device tab can say BambuStudio is closing, then calls `CloseMainWindow()` on `bambu-studio` / `bambustudio` processes (an elevated process may send window messages to a normal one; the reverse is blocked by UIPI), so BambuStudio exits normally, saves its config and can still ask to save an unsaved project. Up to 5 minutes, else it changes nothing and reports why. After installing it reopens BambuStudio through `explorer.exe` (so it runs as the user, not elevated), also when the install failed. No `Read-Host` anywhere: CI runs it with `-NonInteractive` and a stand-in `bambu-studio.exe` window (`bridge-node/test/windows/update-helper.test.ps1`). The Device tab asks for confirmation first. The UAC prompt itself can't be avoided: profiles and the Bridge live under Program Files
+

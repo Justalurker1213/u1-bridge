@@ -70,3 +70,6 @@ jobs:
       - name: End-to-end tests
         working-directory: bridge-node
         run: npm run test:e2e
+      - name: Update helper (closes and reopens BambuStudio, no prompts)
+        shell: powershell
+        run: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File bridge-node\test\windows\update-helper.test.ps1

@@ -1,6 +1,6 @@
 {
   "name": "bambustudio-bridge",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "BambuStudio Bridge for Klipper printers",
   "main": "server.js",
   "scripts": {

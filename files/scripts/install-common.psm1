@@ -1,5 +1,5 @@
 ﻿# install-common.psm1 - Shared functions for install.ps1 (also used by reinstall.bat via -Reinstall), configure.ps1 and uninstall.ps1
-# U1 Bridge v1.1.0
+# U1 Bridge v1.2.0
 #
 # Convention: functions that originally did `exit 1` now `throw` after printing the
 # user-facing message + Read-Host pause. Callers wrap with `try { ... } catch { exit 1 }`

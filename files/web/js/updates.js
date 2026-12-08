@@ -55,8 +55,8 @@ h+='<a href="javascript:void(0)" data-url="'+escHtml(d.url)+'" onclick="openExte
 if(!d.canInstall)h+='<div class="upd-muted" style="margin-top:8px">'+escHtml(d.reason)+'</div>';
 else if(!d.local)h+='<div class="upd-muted" style="margin-top:8px">Open the Device tab on the computer the Bridge runs on to update it.</div>';
 else h+='<div class="upd-muted" style="margin-top:8px">'+(d.platform==='win32'
-?'Windows will ask for permission. The update installs when you close BambuStudio; your settings are kept.'
-:'The Bridge restarts on the new version; your settings are kept. Printer profiles aren\'t changed: if the notes mention profile changes, also run reinstall.sh from the release ZIP.')+'</div>';
+?'Windows asks for permission, then BambuStudio closes, the update installs and BambuStudio reopens by itself (about a minute). Your settings are kept.'
+:'The Bridge restarts on the new version; your settings are kept. Printer profiles aren\'t changed: if the notes mention profile changes, also run ./files/scripts/reinstall.sh from the release ZIP.')+'</div>';
 h+='</div>';
 }else if(d.latest){
 h+='<div class="upd-muted" style="margin-top:10px;color:var(--success)">&#10003; You\'re on the latest version'+(d.checkedAt?' <span class="upd-muted">(checked '+escHtml(fmtWhen(d.checkedAt))+')</span>':'')+'</div>';
@@ -68,8 +68,8 @@ var v=escHtml(u.version||updTarget),title='',detail='',pct=-1,win=updInfo&&updIn
 switch(u.state){
 case 'downloading':title='Downloading v'+v+'...';if(u.total){pct=Math.min(100,Math.round(100*(u.received||0)/u.total));detail=fmtMB(u.received||0)+' of '+fmtMB(u.total);}break;
 case 'extracting':title='Checking and unpacking v'+v+'...';break;
-case 'launching':title=win?'Approve the Windows permission prompt':'Starting the installer...';detail=win?'Look for the "Do you want to allow this app to make changes" prompt (it may be behind this window).':'';break;
-case 'waiting':title='v'+v+' is ready to install';detail='Close BambuStudio to finish. The update window installs it, then offers to reopen BambuStudio. To cancel, close that window.';pct=100;break;
+case 'launching':title=win?'Approve the Windows permission prompt':'Starting the installer...';detail=win?'Look for the "Do you want to allow this app to make changes" prompt (it may be behind this window). BambuStudio then closes and reopens by itself.':'';break;
+case 'waiting':title='BambuStudio is closing to install v'+v;detail='It reopens by itself when the update is done (about a minute). If it asks to save your project, answer it so it can close.';pct=100;break;
 case 'installing':title='Installing v'+v+'...';detail=escHtml(u.message||'');break;
 case 'restarting':title='Restarting the Bridge on v'+v+'...';detail='This page reloads when it\'s back.';break;
 }
@@ -77,8 +77,10 @@ return '<div class="upd-card new"><b>'+title+'</b>'+(detail?'<div class="upd-mut
 +'<div class="upd-bar'+(pct<0?' indet':'')+'"><div style="width:'+(pct<0?0:pct)+'%"></div></div></div>';
 }
 function startUpdate(){
-var st=(D.print_stats&&D.print_stats.state)||'';
-if((st==='printing'||st==='paused')&&!confirm('A print is running. It keeps going on the printer, but the Bridge restarts during the update. Update anyway?'))return;
+var st=(D.print_stats&&D.print_stats.state)||'',printing=st==='printing'||st==='paused',win=updInfo&&updInfo.platform==='win32';
+var msg=win?'BambuStudio will close, install the update and reopen by itself. This takes about a minute.\n\nSave your project first: if it has unsaved changes, BambuStudio asks before closing.':'';
+if(printing)msg+=(msg?'\n\n':'')+'A print is running. It keeps going on the printer, but the Bridge restarts during the update.';
+if(msg&&!confirm(msg+'\n\nUpdate now?'))return;
 updTarget=updInfo?updInfo.latest:'';
 var el=$('updateStatus');if(el)el.innerHTML=updateProgressHtml({state:'downloading',version:updTarget});
 bridgeGET('/api/bridge/update_start',function(d){
