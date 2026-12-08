@@ -12,6 +12,10 @@ const { WebSocketServer } = require("ws");
 
 function startFakeMoonraker({ port = 0, rejectMap = false, ignoreMap = false } = {}) {
   const calls = { uploads: [], scripts: [], rpc: [], http: [] };
+  // Camera: like the U1, frames exist once camera.start_monitor was called
+  let cameraOn = false;
+  // 1x1 JPEG
+  const FRAME = Buffer.from("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=", "base64");
   const files = new Map(); // path -> Buffer
   const mapTable = [0, 1, 2, 3];
   const status = {
@@ -51,10 +55,17 @@ function startFakeMoonraker({ port = 0, rejectMap = false, ignoreMap = false } =
     return "ok";
   }
 
-  function rpc(method, params) {
-    calls.rpc.push({ method, params });
+  function rpc(method, params, id) {
+    calls.rpc.push({ method, params, id });
     if (method === "printer.objects.subscribe" || method === "printer.objects.query") return { status };
     if (method === "printer.gcode.script") return runScript(params && params.script);
+    if (method === "camera.start_monitor") {
+      // The U1 passes the JSON-RPC id on as req_id and needs an int (traps.md #173)
+      if (!Number.isInteger(id)) throw new Error(`Unable to convert argument [req_id] to <class 'int'>: value recieved: ${id}`);
+      cameraOn = true;
+      return { url: "/files/camera/monitor.jpg" };
+    }
+    if (method === "camera.stop_monitor") { cameraOn = false; return "ok"; }
     if (method === "printer.print.start") {
       status.print_stats.state = "printing";
       status.print_stats.filename = params.filename;
@@ -92,6 +103,11 @@ function startFakeMoonraker({ port = 0, rejectMap = false, ignoreMap = false } =
       return json(res, 200, { result: { status: out } });
     }
     if (u.pathname === "/server/files/list") return json(res, 200, { result: [...files.keys()].map((p) => ({ path: p, size: files.get(p).length, modified: Date.now() / 1000 })) });
+    if (u.pathname === "/server/files/camera/monitor.jpg") {
+      if (!cameraOn) return json(res, 404, { error: "not found" });
+      res.writeHead(200, { "content-type": "image/jpeg", "content-length": FRAME.length });
+      return res.end(FRAME);
+    }
     if (u.pathname === "/server/files/config/snapmaker/print_task.json") return json(res, 200, task);
     if (u.pathname === "/server/files/metadata") return json(res, 200, { result: { filename: u.searchParams.get("filename"), estimated_time: 3600 } });
     if (u.pathname.startsWith("/server/files/gcodes/")) {
@@ -109,7 +125,7 @@ function startFakeMoonraker({ port = 0, rejectMap = false, ignoreMap = false } =
     let r;
     try { r = JSON.parse(m); } catch (_) { return; }
     try {
-      ws.send(JSON.stringify({ jsonrpc: "2.0", id: r.id, result: rpc(r.method, r.params) }));
+      ws.send(JSON.stringify({ jsonrpc: "2.0", id: r.id, result: rpc(r.method, r.params, r.id) }));
     } catch (e) {
       ws.send(JSON.stringify({ jsonrpc: "2.0", id: r.id, error: { code: 400, message: e.message } }));
     }

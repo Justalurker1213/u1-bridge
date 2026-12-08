@@ -161,3 +161,16 @@ test("the Device tab WebSocket passes printer messages through as text", async (
   assert.strictEqual(msg.id, 7);
   assert.strictEqual(msg.result.status.print_stats.state, "standby");
 });
+
+test("the camera starts on the printer (U1 needs a numeric request id)", async (t) => {
+  const { printer, bridge, done } = await setup();
+  t.after(done);
+  const r = await jsonp(bridge.base, "/api/bridge/cam_start_monitor.js");
+  assert.ok(r.ok, r.error);
+  assert.strictEqual(r.url, "/server/files/camera/monitor.jpg");
+  const call = printer.calls.rpc.find((c) => c.method === "camera.start_monitor");
+  assert.ok(Number.isInteger(call.id), `id ${call.id}`);
+  const frame = await fetch(`${bridge.base}/api/bridge/cam_snapshot`);
+  assert.strictEqual(frame.status, 200);
+  assert.strictEqual(frame.headers.get("content-type"), "image/jpeg");
+});
