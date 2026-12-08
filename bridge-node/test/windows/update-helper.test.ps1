@@ -92,6 +92,24 @@ if (-not $hasWindow) {
     Get-Process -Name $fakeName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
+# 3. A windowless background/tray process fails fast with an actionable hint
+$bgDir = Join-Path $root "fake-bg"
+New-Item -ItemType Directory -Force -Path $bgDir | Out-Null
+$bgFake = Join-Path $bgDir "$fakeName.exe"
+Copy-Item (Join-Path $PSHOME "powershell.exe") $bgFake -Force
+$bgProc = Start-Process $bgFake -WindowStyle Hidden -PassThru -ArgumentList @("-NoProfile", "-Command", "Start-Sleep -Seconds 60")
+Start-Sleep -Seconds 1
+$t0 = Get-Date
+$code = Invoke-Helper
+$elapsed = ((Get-Date) - $t0).TotalSeconds
+$status = Get-Content $statusFile -Raw | ConvertFrom-Json
+try { Stop-Process -Id $bgProc.Id -Force -ErrorAction SilentlyContinue } catch { }
+Get-Process -Name $fakeName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+if ($code -ne 1 -or $status.state -ne "failed") { Fail "background process: expected fail, got exit $code status $($status | ConvertTo-Json -Compress)" }
+if ($status.error -notmatch "background or system tray") { Fail "background process: expected tray hint, got: $($status.error)" }
+if ($elapsed -ge 20) { Fail "background process: took $([math]::Round($elapsed, 1))s instead of failing fast" }
+Write-Host "3. background/tray BambuStudio: failed fast in $([math]::Round($elapsed, 1))s with clear tray hint"
+
 Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
 if ($failed) { exit 1 }
 Write-Host "update-helper.ps1: OK"

@@ -2,6 +2,21 @@
 
 U1 Bridge versions started at 1.0.0 when the project moved to its own repository. Entries before that (5.x and earlier) are from the original project by VitasGuo and the fork it grew out of. Pitfall numbers (#…) refer to [traps.md](traps.md).
 
+## Unreleased
+
+**Added**
+- **Multi-printer support.** Save multiple printers in the gear settings dialog (each with its own name, host/port, and optional API key) and switch between them from the top bar or settings modal.
+
+**Changed**
+- **Self-contained release bundles (zero `npm install` on install/update).** Release ZIPs now ship pre-bundled `server.js` and `setup-wizard.js` built with `esbuild`, so Windows and Linux installs and self-updates finish in seconds and work offline.
+- **Persistent Moonraker WebSocket for JSON-RPC.** Reuses one auto-reconnecting WebSocket connection instead of opening a fresh socket on every printer command.
+- **Built-in Node.js `fetch` & `FormData`.** Dropped the unmaintained `node-fetch` v2 and `form-data` dependencies.
+- **Single source of truth for version numbers.** Windows and Linux installers now read the version directly from `bridge-node/package.json`.
+
+**Fixed**
+- **Windows updater tray/background hint.** When BambuStudio is running with no open window (minimized to system tray or lingering in the background), `update-helper.ps1` now fails fast with a clear prompt instead of waiting 5 minutes.
+- **Graceful shutdown and clean crash recovery.** Added `SIGINT`/`SIGTERM` cleanup and exited cleanly on `uncaughtException` so Windows watchdog / Linux systemd restarts the Bridge in a clean state.
+
 ## 1.2.0
 
 **Changed**

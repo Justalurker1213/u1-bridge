@@ -52,7 +52,7 @@ try { Get-ChildItem -Path $pkgDir -Recurse -File | Unblock-File -ErrorAction Sil
 Import-Module "$scriptsDir\install-common.psm1"
 Write-Diag "Elevated; module loaded"
 Set-InstallerUnattended -AllowNodeDownload $true   # never block on console prompts
-$Version = "1.2.0"
+$Version = Get-BridgeVersion -PkgDir $pkgDir
 
 # ---- State ----------------------------------------------------------------------
 $state = @{
@@ -290,7 +290,8 @@ function Complete-Install {
     $btnCancel.Enabled = $true
     $state.Wizard = Join-Path $state.BambuDir "bridge\setup-wizard.js"
     $state.NodePath = Find-NodeQuiet
-    $bridgeReady = (Test-Path $state.Wizard) -and (Test-Path (Join-Path $state.BambuDir "bridge\node_modules\express")) -and $state.NodePath
+    $bridgeDir = Join-Path $state.BambuDir "bridge"
+    $bridgeReady = (Test-Path $state.Wizard) -and ((Test-BridgeBundled -BridgeDir $bridgeDir) -or (Test-Path (Join-Path $bridgeDir "node_modules\express"))) -and $state.NodePath
     if ($code -eq 0 -and $bridgeReady) {
         $lblInstall.ForeColor = $green; $lblInstall.Text = "Installed. Next, connect your printer."
         $state.InstallOk = $true; $btnNext.Enabled = $true

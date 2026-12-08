@@ -1,49 +1,53 @@
+"use strict";
+/**
+ * Bundle server.js and setup-wizard.js with esbuild into dist/ so release ZIPs
+ * run with zero `npm install` on user machines (offline-friendly & instant).
+ */
 const { build } = require("esbuild");
 const path = require("path");
 const fs = require("fs");
 
 const OUT_DIR = path.join(__dirname, "dist");
 const SRC_PKG = require("./package.json");
-const WEB_DIR = path.resolve(__dirname, "..", "files", "web");
+const RUNTIME_SCRIPTS = ["start-bridge.sh", "update-helper.sh", "update-helper.ps1", "watchdog.ps1"];
 
+fs.rmSync(OUT_DIR, { recursive: true, force: true });
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 build({
-  entryPoints: [path.join(__dirname, "server.js")],
+  entryPoints: [
+    path.join(__dirname, "server.js"),
+    path.join(__dirname, "setup-wizard.js"),
+  ],
   bundle: true,
   platform: "node",
   target: "node18",
-  outfile: path.join(OUT_DIR, "server.js"),
+  outdir: OUT_DIR,
   format: "cjs",
   banner: {
-    js: `// BambuStudio Bridge v${SRC_PKG.version} - Bundled\n`,
+    js: `// U1 Bridge v${SRC_PKG.version} - Self-contained bundle\n`,
   },
-  external: [
-    "bonjour-service",
-  ],
   logLevel: "info",
 }).then(() => {
-  const webTarget = path.join(OUT_DIR, "web");
-  if (fs.existsSync(webTarget)) fs.rmSync(webTarget, { recursive: true });
-  if (fs.existsSync(WEB_DIR)) {
-    fs.cpSync(WEB_DIR, webTarget, { recursive: true });
-    console.log("Copied web dir to dist/web");
+  for (const name of RUNTIME_SCRIPTS) {
+    const src = path.join(__dirname, name);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(OUT_DIR, name));
+    }
   }
 
   const pkg = {
-    name: "bambustudio-bridge",
+    name: SRC_PKG.name,
     version: SRC_PKG.version,
+    description: SRC_PKG.description,
     main: "server.js",
     type: "commonjs",
+    bundled: true,
     scripts: { start: "node server.js" },
-    // bonjour-service is left external by esbuild, so dist/ must install it
-    dependencies: { "bonjour-service": SRC_PKG.dependencies["bonjour-service"] },
   };
-  fs.writeFileSync(path.join(OUT_DIR, "package.json"), JSON.stringify(pkg, null, 2));
+  fs.writeFileSync(path.join(OUT_DIR, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
 
-  console.log("Build complete!");
-  console.log(`Output: ${OUT_DIR}`);
-  console.log("To run: cd dist && node server.js");
+  console.log(`Bundle complete -> ${OUT_DIR} (v${SRC_PKG.version}, zero external dependencies)`);
 }).catch((err) => {
   console.error("Build failed:", err);
   process.exit(1);

@@ -12,11 +12,12 @@ Import-Module "$PSScriptRoot\install-common.psm1"
 if ($Unattended) { Set-InstallerUnattended -AllowNodeDownload:$AllowNodeDownload }
 Set-ConsoleUtf8
 
-if (-not $Unattended) { $Host.UI.RawUI.WindowTitle = "U1 Bridge v1.2.0 Installer" }
+$Version = Get-BridgeVersion
+if (-not $Unattended) { $Host.UI.RawUI.WindowTitle = "U1 Bridge v$Version Installer" }
 
 Write-Host ""
 Write-Host "  ======================================================" -ForegroundColor Cyan
-Write-Host "    U1 Bridge v1.2.0" -ForegroundColor Cyan
+Write-Host "    U1 Bridge v$Version" -ForegroundColor Cyan
 Write-Host "  ======================================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -195,7 +196,7 @@ $u1Ok = Test-Path "$bambuDir\resources\profiles\Snapmaker\machine\Snapmaker U1.j
 $processOk = Test-Path "$bambuDir\resources\profiles\Snapmaker\process\0.20 Standard @Snapmaker U1.json"
 $filamentOk = Test-Path "$bambuDir\resources\profiles\Snapmaker\filament\Snapmaker PLA Basic @U1.json"
 $bblFilamentOk = Test-Path "$bambuDir\resources\profiles\Snapmaker\filament\Bambu PLA Basic @U1.json"
-$bridgeOk = (Test-Path "$bambuDir\bridge\server.js") -and (Test-Path "$bambuDir\bridge\node_modules\express")
+$bridgeOk = (Test-Path "$bambuDir\bridge\server.js") -and ((Test-BridgeBundled -BridgeDir "$bambuDir\bridge") -or (Test-Path "$bambuDir\bridge\node_modules\express"))
 
 if ($vendorOk -and $u1Ok -and $processOk -and $filamentOk) {
     Write-Host "  Profile verification passed!" -ForegroundColor Green

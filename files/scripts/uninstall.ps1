@@ -1,11 +1,12 @@
 Import-Module "$PSScriptRoot\install-common.psm1"
 Set-ConsoleUtf8
 
-$Host.UI.RawUI.WindowTitle = "U1 Bridge v1.2.0 Uninstaller"
+$Version = Get-BridgeVersion
+$Host.UI.RawUI.WindowTitle = "U1 Bridge v$Version Uninstaller"
 
 Write-Host ""
 Write-Host "  ======================================================" -ForegroundColor Cyan
-Write-Host "    U1 Bridge v1.2.0 Uninstall" -ForegroundColor Cyan
+Write-Host "    U1 Bridge v$Version Uninstall" -ForegroundColor Cyan
 Write-Host "  ======================================================" -ForegroundColor Cyan
 Write-Host ""
 
