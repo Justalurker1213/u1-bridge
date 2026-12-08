@@ -75,10 +75,12 @@ router.get("/api/bridge/cam_start_monitor.js", async (req, res) => {
   }
   try {
     const result = await callMoonrakerJsonRpc("camera.start_monitor", { domain: "lan", interval: 0, expect_pw: true });
+    camMonitorActive = true;
     camMonitorLastCall = Date.now();
     let camUrl = null;
-    if (result && result.url) {
-      camUrl = `${getBaseUrl()}/server${result.url}`;
+    if (result && typeof result.url === "string" && /^\/(?!\/)[^\s\\@]*$/.test(result.url)) {
+      // Return a Bridge-relative path so requests stay same-origin and carry X-API-Key
+      camUrl = `/server${result.url}`;
       log("INFO", `camera.start_monitor got URL: ${camUrl}`);
     } else {
       log("INFO", `camera.start_monitor response: ${JSON.stringify(result)}`);

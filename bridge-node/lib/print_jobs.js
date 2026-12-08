@@ -71,7 +71,7 @@ async function startPrintWithOptions(filename, query, label) {
   try {
     mapTable = parseExtruderMapTable(query.extruder_map_table);
   } catch (e) {
-    log("WARN", `extruder_map_table ignored: ${e.message}`);
+    throw new Error(`Invalid filament mapping: ${e.message}`);
   }
   log("INFO", `${label}: filename=${filename} bed_level=${bedLevel} flow_cal=${flowCal} timelapse=${timelapse} map_table=${JSON.stringify(mapTable)} plate=${query.plate_type || "-"} spoolman_temps=${useSpoolTemps ? 1 : 0}`);
 

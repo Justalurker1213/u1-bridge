@@ -1,10 +1,9 @@
 /**
- * Network utilities for request-origin classification (v5.44.0).
+ * Network utilities for request-origin classification.
  *
- * Used by handleUploadWithConfirm to decide where the print-confirmation
- * interaction happens: local requests pop the native desktop dialog, remote
- * requests (tailnet / LAN) defer confirmation to the remote-side WebUI so the
- * home machine stays a pure data bridge (no desktop popups).
+ * Used by requireLocal() to ensure settings changes, restarts, updates and
+ * host-local actions only come from this computer directly (not through a
+ * reverse proxy).
  */
 
 const LOCAL_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1", "::ffff:7f00:1"]);
@@ -22,19 +21,17 @@ function isLocalAddress(addr) {
 }
 
 /**
- * Classify an HTTP request as local (from this machine, direct) or remote
- * (v5.44.1). A loopback connection carrying X-Forwarded-For arrived through a
- * local reverse proxy (e.g. `tailscale serve`) on behalf of a remote client —
- * it must be treated as remote so print confirmation follows the actual
- * requester, not the proxy (traps.md #155).
+ * Classify an HTTP request as local (from this machine, direct) or remote.
+ * A loopback connection carrying proxy forwarding headers arrived through a
+ * local reverse proxy on behalf of a remote client and is treated as remote.
  *
  * @param {object} req - Express request (uses socket.remoteAddress + headers)
- * @returns {boolean} true only for direct loopback requests without a proxy header
+ * @returns {boolean} true only for direct loopback requests without proxy headers
  */
 function isLocalRequest(req) {
   if (!req || !isLocalAddress(req.socket && req.socket.remoteAddress)) return false;
-  const xff = req.headers && req.headers["x-forwarded-for"];
-  return !xff;
+  const h = req.headers || {};
+  return !(h["x-forwarded-for"] || h["forwarded"] || h["x-real-ip"]);
 }
 
 module.exports = { isLocalAddress, isLocalRequest };

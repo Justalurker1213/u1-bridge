@@ -73,12 +73,63 @@ test("upload from a remote device waits for confirmation and keeps the API key a
   // Settings changes are local-only (a new printer address would receive the API key)
   const save = await jsonp(bridge.base, "/api/bridge/save_config.js?host=evil.example", REMOTE);
   assert.match(save.error, /only works on the computer/);
+  const spCfg = await jsonp(bridge.base, "/api/bridge/spoolman/config.js?url=http://127.0.0.1:7912", REMOTE);
+  assert.match(spCfg.error, /only works on the computer/);
+  const spTest = await jsonp(bridge.base, "/api/bridge/spoolman/test.js?url=http://127.0.0.1:7912", REMOTE);
+  assert.match(spTest.error, /only works on the computer/);
+  const syncApply = await jsonp(bridge.base, "/api/bridge/filament_sync/apply.js", REMOTE);
+  assert.match(syncApply.error, /only works on the computer/);
   // The proxy can't be pointed at another host
   assert.strictEqual(await jsonp(bridge.base, "/api/bridge/proxy.js?path=" + encodeURIComponent("@evil.example/x")), null);
   // Callback names can't carry script
   const bad = await fetch(`${bridge.base}/api/bridge/config.js?cb=alert(1)//`);
   assert.strictEqual(bad.status, 400);
   assert.ok(!printer.calls.http.some((h) => h.includes("evil")));
+});
+
+test("malformed extruder_map_table aborts print start instead of printing unmapped", async (t) => {
+  const { printer, bridge, done } = await setup();
+  t.after(done);
+  await slicerUpload(bridge.base, "badmap.gcode", sampleGcode());
+  const r = await jsonp(bridge.base, "/api/bridge/confirm_print.js?extruder_map_table=" + encodeURIComponent("[[0,99]]"));
+  assert.match(r.error, /Invalid filament mapping/);
+  assert.ok(!printer.calls.rpc.some((c) => c.method === "printer.print.start"), "print must not start");
+});
+
+test("save_config clears saved API key on explicit clear or host change", async (t) => {
+  const { printer, bridge, done } = await setup();
+  t.after(done);
+  await jsonp(bridge.base, `/api/bridge/save_config.js?host=127.0.0.1&port=${printer.port}&apikey=secret123`);
+  assert.strictEqual((await jsonp(bridge.base, "/api/bridge/config.js")).has_apikey, true);
+  // Explicit clear
+  await jsonp(bridge.base, `/api/bridge/save_config.js?host=127.0.0.1&port=${printer.port}&clear_apikey=1`);
+  assert.strictEqual((await jsonp(bridge.base, "/api/bridge/config.js")).has_apikey, false);
+  // Re-set key, then switch host without new key -> key must be cleared
+  await jsonp(bridge.base, `/api/bridge/save_config.js?host=127.0.0.1&port=${printer.port}&apikey=secret456`);
+  await jsonp(bridge.base, `/api/bridge/save_config.js?host=192.168.1.99&port=80`);
+  assert.strictEqual((await jsonp(bridge.base, "/api/bridge/config.js")).has_apikey, false);
+});
+
+test("multipart upload proxied through /server/files/upload preserves the file body", async (t) => {
+  const { printer, bridge, done } = await setup();
+  t.after(done);
+  const FormData = require("form-data");
+  const form = new FormData();
+  const payload = sampleGcode();
+  form.append("file", Buffer.from(payload), { filename: "fluidd.gcode" });
+  const r = await fetch(`${bridge.base}/server/files/upload`, { method: "POST", body: form, headers: form.getHeaders() });
+  assert.strictEqual(r.status, 201);
+  assert.ok(printer.files.has("fluidd.gcode"), "printer received the uploaded file");
+  assert.strictEqual(printer.files.get("fluidd.gcode").toString("utf8"), payload);
+});
+
+test("WebSocket close code validator rejects non-sendable codes", () => {
+  const { isSendableCloseCode } = require("../../lib/websocket");
+  assert.strictEqual(isSendableCloseCode(1000), true);
+  assert.strictEqual(isSendableCloseCode(4001), true);
+  for (const bad of [1004, 1005, 1006, 1015, 0, 999, 5000, undefined]) {
+    assert.strictEqual(isSendableCloseCode(bad), false, String(bad));
+  }
 });
 
 test("the Device tab is served and the printer is reachable through the Bridge", async (t) => {

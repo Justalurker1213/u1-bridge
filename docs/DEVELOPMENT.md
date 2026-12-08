@@ -30,13 +30,7 @@ BambuStudio ── print_host = http://127.0.0.1:13628 ──> Bridge (Node.js) 
    - reports each step as `print_start_progress`.
 5. Spoolman tracking (`spoolman.js`) records usage per toolhead when the print ends.
 
-There is no separate pop-up window: confirmation is always in the Device tab, on this computer or a remote one.
-
-### Remote printing (cascade)
-
-A Bridge can use another Bridge as its "printer" (`printerConfig.upstream`). The laptop's Bridge forwards HTTP and the WebSocket to the home Bridge, which forwards to Moonraker. The API key only lives on the home Bridge. `tailscale serve` on the home computer proxies from loopback with `X-Forwarded-For`, so a loopback request **with** that header counts as remote (`netUtils.isLocalRequest`, traps.md #155).
-
-Performance pieces that matter over Tailscale: keep-alive agents (`lib/printer.js`), gzip for non-JSONP responses (`server.js`), streaming proxy bodies (`lib/http.js`), a 30 s WebSocket ping (`lib/websocket.js`).
+There is no separate pop-up window: confirmation is always in the Device tab.
 
 ## Code layout
 
@@ -54,7 +48,7 @@ Performance pieces that matter over Tailscale: keep-alive agents (`lib/printer.j
 | `http.js` | `sendJsonp`, `requireLocal`, the streaming Moonraker proxy |
 | `websocket.js` | The Device tab's WebSocket, passed through to Moonraker (keep the frame type, traps.md #171) |
 | `events.js` | `notifyWebui(event, data)` to every open Device tab |
-| `tailscale.js`, `spool_tracker.js`, `system.js` | Tailscale detection, the Spoolman tracker instance, opening URLs/folders |
+| `spool_tracker.js`, `system.js` | The Spoolman tracker instance, opening URLs/folders |
 
 `routes/` has one file per area: `pages`, `connection`, `print`, `camera`, `debug`, `update`, `filament_sync`, `spoolman`, `gcode` (Convert tab), `moonraker` (everything else goes to the printer).
 
@@ -67,7 +61,7 @@ Plain scripts, no modules and no build step, loaded in this order by `webui.html
 ## Rules
 
 - **JSONP, not fetch.** BambuStudio's built-in browser blocks fetch/XHR, so the Device tab calls `/api/.../name.js?cb=…` through `<script>` tags (`bridgeGET` / `bridgePOST`). Every such endpoint replies with `sendJsonp(req, res, data)`. Callback names must be identifiers (checked in `server.js`). Use relative URLs.
-- **Don't change endpoint paths or JSON shapes** without updating every caller: the Device tab, a remote Bridge (cascade), and the updater of already-installed versions.
+- **Don't change endpoint paths or JSON shapes** without updating every caller: the Device tab and the updater of already-installed versions.
 - **Escape everything** put into HTML: `escHtml()` in the browser, `escapeHtml()` on the server. Colors go through `hex6()`.
 - **Settings and actions on this computer are local-only:** wrap them with `requireLocal()`. Printing and the Device tab stay available to remote devices.
 - **G-code sent to the printer is built from validated values only** (`security.js`).
@@ -95,7 +89,7 @@ BRIDGE_PORT=14000 BRIDGE_CONFIG_DIR=/tmp/bridge-dev node server.js
 # open http://127.0.0.1:14000
 ```
 
-`BRIDGE_PORT` and `BRIDGE_CONFIG_DIR` also let you run two Bridges on one machine to test cascade mode. The fake printer can reject or ignore filament maps (`startFakeMoonraker({ rejectMap: true })`) to test failure paths.
+`BRIDGE_PORT` and `BRIDGE_CONFIG_DIR` let you run an isolated Bridge instance for testing. The fake printer can reject or ignore filament maps (`startFakeMoonraker({ rejectMap: true })`) to test failure paths.
 
 CI (`.github/workflows/ci.yml`) runs lint, all three test suites, a shell syntax check and a ZIP build on Linux, and the tests plus a PowerShell 5.1 parse of every script on Windows. Things CI can't check: a real U1, BambuStudio's built-in browser, the Windows installer GUI and UAC. Say so in the pull request when a change touches them.
 

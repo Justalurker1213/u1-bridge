@@ -6,7 +6,7 @@
  * place, and on its own any time via configure.bat / configure.sh:
  *
  *   node setup-wizard.js                 # full wizard
- *   node setup-wizard.js --section spoolman   # one section: printer | spoolman | remote
+ *   node setup-wizard.js --section spoolman   # one section: printer | spoolman
  *   node setup-wizard.js --config-dir DIR     # non-default config folder
  *
  * Every question shows the current value; pressing Enter keeps it, so
@@ -141,33 +141,15 @@ async function testPrinter(host, port, apikey) {
 
 async function stepPrinter(cfg, n, total) {
   heading(n, total, "Printer connection");
-  const current = cfg.upstream ? `remote Bridge ${cfg.upstream}` : cfg.host ? `printer at ${cfg.host}:${cfg.port || 80}` : "not set (the Bridge will auto-detect on start)";
+  const current = cfg.host ? `printer at ${cfg.host}:${cfg.port || 80}` : "not set (the Bridge will auto-detect on start)";
   console.log(`  Current: ${bold(current)}`);
   const choice = await askChoice("How should the Bridge reach your Snapmaker U1?", [
     "Search my network for the printer (recommended)",
     "Enter the printer's IP address",
-    "Use another Bridge over Tailscale (when this PC is away from home)",
-    cfg.host || cfg.upstream ? "Keep the current setting" : "Skip — auto-detect when the Bridge starts",
-  ], cfg.host || cfg.upstream ? 3 : 0);
+    cfg.host ? "Keep the current setting" : "Skip — auto-detect when the Bridge starts",
+  ], cfg.host ? 2 : 0);
 
-  if (choice === 3) return;
-
-  if (choice === 2) {
-    for (;;) {
-      let url = (await ask("Home Bridge URL, e.g. https://home-pc.tailxxxx.ts.net", cfg.upstream || "")).replace(/\/+$/, "");
-      if (!url) return;
-      if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
-      process.stdout.write(dim("    Testing… "));
-      let ok = false;
-      try { ok = (await getJson(`${url}/server/info`, {}, 8000)).ok; } catch (_) {}
-      console.log(ok ? green("reachable") : yellow("not reachable right now"));
-      if (ok || !(await askYesNo("Try a different URL?", true))) {
-        cfg.upstream = url;
-        console.log(green(`  ✓ Will connect through ${url}`));
-        return;
-      }
-    }
-  }
+  if (choice === 2) return;
 
   let host = cfg.host || "";
   if (choice === 0) {
@@ -212,7 +194,9 @@ async function stepPrinter(cfg, n, total) {
     if (!(await askYesNo("Save this address anyway?", true))) return stepPrinter(cfg, n, total);
     break;
   }
-  Object.assign(cfg, { host, port, apikey, upstream: "" });
+  Object.assign(cfg, { host, port, apikey });
+  delete cfg.upstream;
+  delete cfg.bind;
   console.log(green(`  ✓ Printer set to ${host}:${port}`));
 }
 
@@ -272,27 +256,9 @@ async function stepSpoolman(cfg, n, total) {
   console.log(green("  ✓ Spoolman tracking on"));
 }
 
-// ─── Step: remote access ───
-async function stepRemote(cfg, n, total) {
-  heading(n, total, "Access from other devices");
-  const binds = ["127.0.0.1", "tailnet", "0.0.0.0"];
-  const cur = Math.max(0, binds.indexOf(cfg.bind || "127.0.0.1"));
-  const i = await askChoice("Who can open this Bridge?", [
-    "Only this computer (recommended)",
-    "This computer + my Tailscale devices (for printing from away)",
-    "Any device on my network (not recommended — no password)",
-  ], cur);
-  cfg.bind = binds[i];
-  if (i === 1) {
-    console.log(dim("  Tip: on this PC you can instead run  tailscale serve --bg http://127.0.0.1:13628"));
-    console.log(dim("  which gives HTTPS and needs no firewall change (see README → Remote Printing)."));
-  }
-}
-
 // ─── Helper commands for the graphical installer (JSON on stdout) ───
 //   --scan                         → [{ ip, name }]
 //   --test-printer HOST PORT [KEY] → { ok, auth?, detail?, error? }
-//   --test-bridge URL              → { ok }
 //   --test-spoolman URL            → { ok, version, spools: [{ id, label }] } | { ok: false, error }
 //   --show-config                  → current bridge_config.json
 //   --merge-config FILE            → merge a JSON patch into bridge_config.json
@@ -329,11 +295,6 @@ async function helperCommand() {
   if (a.includes("--test-printer")) {
     const i = a.indexOf("--test-printer");
     out(await testPrinter(a[i + 1], parseInt(a[i + 2], 10) || 80, a[i + 3] || ""));
-    return true;
-  }
-  if (a.includes("--test-bridge")) {
-    try { out({ ok: (await getJson(`${argValue("--test-bridge").replace(/\/+$/, "")}/server/info`, {}, 8000)).ok }); }
-    catch (e) { out({ ok: false, error: e.message }); }
     return true;
   }
   if (a.includes("--test-spoolman")) {
@@ -376,10 +337,9 @@ async function main() {
   const steps = [
     ["printer", stepPrinter],
     ["spoolman", stepSpoolman],
-    ["remote", stepRemote],
   ].filter(([name]) => !SECTION || SECTION === name);
   if (!steps.length) {
-    console.log(red(`  Unknown --section "${SECTION}". Use printer, spoolman or remote.`));
+    console.log(red(`  Unknown --section "${SECTION}". Use printer or spoolman.`));
     process.exitCode = 2;
     rl.close();
     return;
@@ -389,11 +349,10 @@ async function main() {
 
   console.log("");
   console.log(cyan("  ── Summary ──"));
-  console.log(`  Printer:   ${cfg.upstream ? `via ${cfg.upstream}` : cfg.host ? `${cfg.host}:${cfg.port || 80}${cfg.apikey ? " (API key set)" : ""}` : "auto-detect"}`);
+  console.log(`  Printer:   ${cfg.host ? `${cfg.host}:${cfg.port || 80}${cfg.apikey ? " (API key set)" : ""}` : "auto-detect"}`);
   const sp = cfg.spoolman || {};
   const tools = Object.entries(sp.tools || {}).map(([t, id]) => `T${Number(t) + 1}→#${id}`).join(" ");
   console.log(`  Spoolman:  ${sp.enabled ? `${sp.url}${tools ? `  (${tools})` : ""}` : "off"}`);
-  console.log(`  Access:    ${{ "127.0.0.1": "this computer only", tailnet: "this computer + Tailscale", "0.0.0.0": "whole network" }[cfg.bind || "127.0.0.1"]}`);
   console.log("");
 
   if (await askYesNo("Save these settings?", true)) {

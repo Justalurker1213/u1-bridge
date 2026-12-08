@@ -10,9 +10,7 @@ document.head.appendChild(s);
 })();
 
 bridgeGET('/api/bridge/config',function(d){
-if(d&&d.upstream){
-$('devIp').textContent=d.upstream.replace(/^https?:\/\//,'');
-}else if(d&&d.printer_host){
+if(d&&d.printer_host){
 $('devIp').textContent=d.printer_host+':'+(d.printer_port||80);
 }
 if(d&&d.version){

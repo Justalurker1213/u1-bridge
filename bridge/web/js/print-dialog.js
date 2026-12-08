@@ -247,8 +247,11 @@ document.getElementById('plateRow').style.display='flex';
 
 function refreshMapStatus(){
 var gFilTypes=[];
-if(gcodeMeta&&gcodeMeta.filament_type){gFilTypes=typeof gcodeMeta.filament_type==='string'?gcodeMeta.filament_type.split(';'):gcodeMeta.filament_type;}
-var mFilTypes=printTaskData.filament_type||[];
+if(gcodeMeta&&gcodeMeta.filament_type){gFilTypes=typeof gcodeMeta.filament_type==='string'?gcodeMeta.filament_type.split(';'):gcodeMeta.filament_type.slice();}
+if(printPlan&&printPlan.used&&printPlan.used.length){
+printPlan.used.forEach(function(u){if(u.type)gFilTypes[u.tool]=u.type;});
+}
+var mFilTypes=(printTaskData&&printTaskData.filament_type)||[];
 for(var rr=0;rr<mapRowIdx.length;rr++){
 var i=mapRowIdx[rr];
 var st=document.getElementById('mapSt'+i);
@@ -283,9 +286,12 @@ if(tmp){var tl=spoolTempLine(val,idx);tmp.textContent=tl;tmp.style.display=tl?''
 var dd=document.getElementById('dd'+idx);
 if(!dd)return;
 var cur=dd.querySelector('.map-dropdown-current');
-var mC=hex6(printTaskData.filament_color_rgba[val]);
-var mT=printTaskData.filament_type[val]||'';
-var mS=printTaskData.filament_sub_type?printTaskData.filament_sub_type[val]:'';
+var mColors=(printTaskData&&printTaskData.filament_color_rgba)||[];
+var mTypes=(printTaskData&&printTaskData.filament_type)||[];
+var mSubs=(printTaskData&&printTaskData.filament_sub_type)||[];
+var mC=hex6(mColors[val]);
+var mT=mTypes[val]||'';
+var mS=mSubs[val]||'';
 cur.querySelector('.dd-dot').style.background='#'+mC;
 cur.querySelector('.dd-type').textContent=t('physical_slot')+' '+(val+1)+': '+mT+(mS?' ('+mS+')':'');
 dd.querySelector('.map-dropdown-list').classList.remove('open');
@@ -412,7 +418,7 @@ console.log('[Print] opts:',JSON.stringify(opts),'filamentMap:',JSON.stringify(f
 var steps=[];if(plateType||spoolTemps)steps.push('plate');if(mapTable.length)steps.push('mapping');steps.push('options','starting');
 psShow(steps);
 bridgeGET('/api/bridge/pending_print',function(d){
-if(d&&d.filename){
+if(d&&d.filename&&(!pendingFilePath||d.filename===pendingFilePath||d.filename===pendingFilePath.replace(/^gcodes\//,''))){
 console.log('[Print] pending_print path, filename:',d.filename);
 bridgePOST('/api/bridge/confirm_print',Object.assign({},opts,{extruder_map_table:JSON.stringify(mapTable),plate_type:plateType,spoolman_temps:spoolTemps}),function(r){
 if(r&&r.error)psFinish(false,r.error);
@@ -433,6 +439,5 @@ else psFinish(true);
 function doPrintSimple(path){
 var ps=D.print_stats||{};
 if(ps.state==='printing'||ps.state==='paused'){alert(t('printer_busy')+' ('+ps.state+')');return;}
-var script='SDCARD_PRINT_FILE FILENAME="'+path+'"';
-if(gcode(script))switchJobTab(0);
+if(rpcCall('printer.print.start',{filename:path}))switchJobTab(0);
 }

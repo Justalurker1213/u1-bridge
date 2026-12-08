@@ -1,6 +1,6 @@
 # U1 Bridge
 
-Snapmaker U1 support for BambuStudio: printer, process and filament profiles, plus a small background service (the **Bridge**) that sends prints to the U1 and gives BambuStudio's **Device** tab a full control panel for it: camera, temperatures, fans, light, motion, filament mapping, Spoolman tracking, and more. Works on your home network, and away from home over Tailscale.
+Snapmaker U1 support for BambuStudio: printer, process and filament profiles, plus a small background service (the **Bridge**) that sends prints to the U1 and gives BambuStudio's **Device** tab a full control panel for it: camera, temperatures, fans, light, motion, filament mapping, Spoolman tracking, and more.
 
 > Based on [VitasGuo/BambuStudio-SnapmakerU1-Compat](https://github.com/VitasGuo/BambuStudio-SnapmakerU1-Compat) (AGPL-3.0; its history is kept here), now developed separately: English-only, with Spoolman filament tracking, self-update and security hardening.
 >
@@ -9,7 +9,7 @@ Snapmaker U1 support for BambuStudio: printer, process and filament profiles, pl
 > [!NOTE]
 > **Built by Claude.** U1 Bridge's code, tests and documentation are written by [Claude](https://claude.ai), Anthropic's AI model, under the maintainer's direction. See [About this project](#about-this-project).
 
-- [Install](#install) · [First print](#first-print) · [Updating](#updating) · [Printing away from home](#printing-away-from-home-tailscale) · [Spoolman](#spoolman-filament-tracking) · [Troubleshooting](#troubleshooting) · [Uninstall](#uninstall)
+- [Install](#install) · [First print](#first-print) · [Updating](#updating) · [Spoolman](#spoolman-filament-tracking) · [Troubleshooting](#troubleshooting) · [Uninstall](#uninstall)
 - [Changelog](CHANGELOG.md) · [Developer guide](docs/DEVELOPMENT.md) · [Pitfalls log](traps.md)
 
 ---
@@ -27,9 +27,9 @@ Double-click **`install.bat`** and approve the administrator prompt (the profile
 1. **Welcome:** checks that BambuStudio is closed and whether Node.js is installed.
 2. **Location:** the BambuStudio folder is found automatically (**Browse** if it's elsewhere). Choose whether the Bridge starts when you log in.
 3. **Installing:** profiles and the Bridge are installed, with a live log.
-4. **Connect your printer:** **Search** finds the U1 on your network, or type its IP, or connect through your home Bridge over Tailscale. **Test connection** checks it. An API key is only needed if your printer asks for one.
+4. **Connect your printer:** **Search** finds the U1 on your network, or type its IP. **Test connection** checks it. An API key is only needed if your printer asks for one.
 5. **Spoolman** (optional): enter your Spoolman address, **Connect**, and pick the spool on each toolhead.
-6. **Almost done:** choose who can open the Bridge (this computer only, by default). **Finish** saves, restarts the Bridge and opens it in your browser.
+6. **Almost done:** review your settings, then **Finish** saves, restarts the Bridge and opens it in your browser.
 
 Prefer a terminal? `install-console.bat` asks the same questions in a console window.
 
@@ -50,7 +50,7 @@ The installer finds BambuStudio (.deb, folder install or AppImage), adds the pro
 
 ### Changing settings later
 
-Run `configure.bat` (Windows) or `./configure.sh` (Linux) for all settings, or e.g. `configure.bat printer` / `spoolman` / `remote` for one section. The connection can also be changed from the gear icon at the top of the Device tab.
+Run `configure.bat` (Windows) or `./configure.sh` (Linux) for all settings, or e.g. `configure.bat printer` / `spoolman` for one section. The connection can also be changed from the gear icon at the top of the Device tab.
 
 Where things live:
 
@@ -115,28 +115,6 @@ You can always update by hand: download the ZIP and run **`reinstall.bat`** / **
 
 ---
 
-## Printing away from home (Tailscale)
-
-Print to your U1 from anywhere, with no cloud service in between: your laptop's Bridge forwards to the Bridge at home over [Tailscale](https://tailscale.com) (WireGuard, encrypted end to end). Confirm Print opens on the laptop, exactly as at home; the home computer just relays.
-
-```
-Laptop: BambuStudio → Bridge ──Tailscale──→ home Bridge → U1
-```
-
-1. Install Tailscale on the home computer and the laptop, signed in to the same account (the free plan is enough), with HTTPS enabled for your tailnet.
-2. On the **home** computer, run once (no administrator needed; it survives restarts):
-   `tailscale serve --bg http://127.0.0.1:13628`
-3. Install U1 Bridge on the **laptop**. In the installer's **Connect your printer** step, or later via the Device tab's gear icon → **Remote Bridge**, enter the home address shown by Tailscale (e.g. `https://home-pc.tailxxxx.ts.net`) and **Test** it.
-4. Slice and print as usual.
-
-Large files upload at your home connection's upload speed (at 5 Mbps, 100 MB takes about 3 minutes). If the laptop's Bridge can't reach home, you can still open `https://<home-pc>.ts.net/fluidd` in a browser.
-
-**Alternative without `tailscale serve`:** the gear icon → **Remote access** can make the home Bridge listen on its Tailscale address (**Tailnet only**) or on all networks (not recommended). Windows Firewall then has to allow Node.js; if you once clicked **Cancel** on its prompt, a blocking rule was saved that an administrator has to delete. `tailscale serve` avoids all of that.
-
-With remote access on, other devices can print and use the Device tab, but connection settings, remote access, restarting the Bridge and updates only work on the home computer itself.
-
----
-
 ## Spoolman filament tracking
 
 The U1's stock firmware can't run Moonraker's own Spoolman support, so the Bridge does the bookkeeping:
@@ -148,7 +126,6 @@ The U1's stock firmware can't run Moonraker's own Spoolman support, so the Bridg
 - Usage comes from the G-code itself (extrusion per tool), using the filament mapping you confirmed. Cancelled or failed prints are prorated by how much was actually extruded.
 - Prints started from the printer's screen or the Snapmaker app are tracked too (option **Also track prints started from the printer screen or Snapmaker app**), assuming no remapping.
 - If Spoolman can't be reached, reports are queued and retried. If your printer's Moonraker has its own Spoolman support (custom firmware), the Bridge doesn't report, so nothing is counted twice.
-- Away from home: enable Spoolman on **one** Bridge only, normally the laptop's (where you confirm prints), and make sure it can reach Spoolman.
 
 **Use Spoolman temperatures** (in Confirm Print, on by default): each mapped spool's **Extruder temp** and **Bed temp** from Spoolman replace the slicer's, keeping the slicer's first-layer offset (preset 220 / first layer 225 with a 210 °C spool → 210 / 215). Spools without temperatures keep the slicer's values. If Spoolman can't be reached the print doesn't start; untick the option to use the slicer's temperatures.
 
@@ -183,9 +160,9 @@ Both stop the Bridge, remove auto-start, the profiles and the Bridge's settings,
 
 The Bridge accepts commands without a password, because BambuStudio's built-in browser can't send one. To keep it safe:
 
-- It listens only on this computer unless you turn on remote access, and then only for your tailnet (or your network, if you choose that).
-- Requests from other websites are blocked, including through DNS tricks. If you reach the Bridge through a name of your own (e.g. a reverse proxy), add it to `"allowedHosts"` in `bridge_config.json`.
-- Settings changes, restarts, opening links on this computer and updates only work on this computer.
+- It listens only on `127.0.0.1` (this computer).
+- Requests from other origins (including other local ports and DNS-rebinding hosts) are blocked. If you reach the Bridge through a name of your own (e.g. a reverse proxy), add it to `"allowedHosts"` in `bridge_config.json`.
+- Settings changes, restarts, Spoolman/slicer sync changes, opening links on this computer and updates only work directly from this computer.
 - Your printer's API key stays in `bridge_config.json` (readable only by you on Linux) and is left out of debug exports. Values sent to the printer as G-code are validated.
 - Updates are checked against GitHub's checksum before they're installed. The Windows installer only runs a Node.js installer that is signed by the OpenJS Foundation.
 

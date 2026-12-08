@@ -1,7 +1,7 @@
-# configure.ps1 - re-run the Bridge setup (printer connection, Spoolman, remote access)
+# configure.ps1 - re-run the Bridge setup (printer connection, Spoolman)
 # without reinstalling, then restart the Bridge so the changes apply.
 # Usage: configure.bat                 (all settings)
-#        configure.bat spoolman        (one section: printer | spoolman | remote)
+#        configure.bat spoolman        (one section: printer | spoolman)
 Import-Module "$PSScriptRoot\install-common.psm1"
 Set-ConsoleUtf8
 

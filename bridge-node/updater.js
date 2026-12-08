@@ -94,10 +94,13 @@ function safeEntryPath(name) {
   return parts.join("/");
 }
 
+const MAX_ENTRY_BYTES = 100 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 250 * 1024 * 1024;
+
 /**
  * Unpack a ZIP buffer (stored or deflated entries, as made by `zip`) into
  * destDir. Keeps the Unix executable bit. Rejects entries that would land
- * outside destDir. Returns the list of written files.
+ * outside destDir or exceed safe size limits. Returns the list of written files.
  */
 function extractZip(buf, destDir) {
   const EOCD = 0x06054b50, CEN = 0x02014b50, LOC = 0x04034b50;
@@ -111,6 +114,7 @@ function extractZip(buf, destDir) {
   const root = path.resolve(destDir);
   fs.mkdirSync(root, { recursive: true });
   const written = [];
+  let totalWritten = 0;
   for (let i = 0; i < count; i++) {
     if (p + 46 > buf.length || buf.readUInt32LE(p) !== CEN) throw new Error("corrupt ZIP directory");
     const method = buf.readUInt16LE(p + 10);
@@ -122,6 +126,7 @@ function extractZip(buf, destDir) {
     const madeBy = buf.readUInt16LE(p + 4) >> 8;
     const attrs = buf.readUInt32LE(p + 38);
     const loc = buf.readUInt32LE(p + 42);
+    if (p + 46 + nlen + xlen + clen > buf.length) throw new Error("corrupt ZIP directory");
     const name = buf.toString("utf8", p + 46, p + 46 + nlen);
     p += 46 + nlen + xlen + clen;
 
@@ -132,14 +137,19 @@ function extractZip(buf, destDir) {
     if (out !== root && !out.startsWith(root + path.sep)) throw new Error(`unsafe path in ZIP: ${name}`);
     if (name.endsWith("/")) { fs.mkdirSync(out, { recursive: true }); continue; }
 
-    if (buf.readUInt32LE(loc) !== LOC) throw new Error(`corrupt ZIP entry: ${name}`);
+    if (usize > MAX_ENTRY_BYTES || totalWritten + usize > MAX_TOTAL_BYTES) {
+      throw new Error(`ZIP entry unexpectedly large: ${name}`);
+    }
+    if (loc + 30 > buf.length || buf.readUInt32LE(loc) !== LOC) throw new Error(`corrupt ZIP entry: ${name}`);
     const start = loc + 30 + buf.readUInt16LE(loc + 26) + buf.readUInt16LE(loc + 28);
+    if (start + csize > buf.length) throw new Error(`corrupt ZIP entry: ${name}`);
     const raw = buf.subarray(start, start + csize);
     let data;
     if (method === 0) data = raw;
-    else if (method === 8) data = zlib.inflateRawSync(raw);
+    else if (method === 8) data = zlib.inflateRawSync(raw, { maxOutputLength: Math.min(MAX_ENTRY_BYTES, MAX_TOTAL_BYTES - totalWritten) });
     else throw new Error(`unsupported ZIP compression ${method} for ${name}`);
     if (data.length !== usize) throw new Error(`size mismatch in ZIP for ${name}`);
+    totalWritten += data.length;
 
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, data);
@@ -337,8 +347,9 @@ class Updater {
     const buf = Buffer.concat(chunks);
     if (asset.size && buf.length !== asset.size) throw new Error(`Download incomplete (${buf.length} of ${asset.size} bytes)`);
     const sha = hash.digest("hex");
-    if (asset.sha256 && sha !== asset.sha256) throw new Error("Download checksum doesn't match the release");
-    this.log("INFO", `Downloaded ${asset.name} (${buf.length} bytes, sha256 ${sha}${asset.sha256 ? ", verified" : ", no digest to compare"})`);
+    if (!asset.sha256) throw new Error("Release has no SHA-256 digest to verify");
+    if (sha !== asset.sha256) throw new Error("Download checksum doesn't match the release");
+    this.log("INFO", `Downloaded ${asset.name} (${buf.length} bytes, sha256 ${sha}, verified)`);
     return buf;
   }
 

@@ -44,26 +44,37 @@ function isAllowedHost(hostHeader, extraAllowed = []) {
   if (!h) return true; // HTTP/1.0 clients without Host — not a browser
   if (net.isIP(h)) return true;
   if (h === "localhost" || h.endsWith(".localhost")) return true;
-  if (h.endsWith(".ts.net")) return true; // Tailscale MagicDNS / tailscale serve
   if (h.endsWith(".local") || h.endsWith(".lan") || h.endsWith(".home.arpa")) return true; // LAN names
   if (h === os.hostname().toLowerCase()) return true;
   return extraAllowed.some((a) => String(a).toLowerCase() === h);
 }
 
+/** Lower-cased host:port with default HTTP/HTTPS ports stripped for exact Origin vs Host comparison. */
+function normalizedHostPort(hostHeader, protocol = "http:") {
+  if (!hostHeader || typeof hostHeader !== "string") return "";
+  try {
+    const u = new URL(`${protocol}//${hostHeader.trim()}`);
+    return u.host.toLowerCase();
+  } catch (_) {
+    return hostHeader.trim().toLowerCase();
+  }
+}
+
 /**
- * Is a browser request coming from another site? Uses Fetch Metadata when the
- * client sends it, and falls back to comparing Origin against Host.
+ * Is a browser request coming from another origin? Uses Fetch Metadata when the
+ * client sends it, and falls back to comparing Origin against Host (including
+ * port, so another local web app on localhost:<other-port> cannot call in).
  */
 function isCrossSiteRequest(headers) {
   if (!headers) return false;
   const site = headers["sec-fetch-site"];
-  if (site === "cross-site") return true;
+  if (site === "cross-site" || site === "same-site") return true;
   const origin = headers.origin;
   if (origin) {
     if (origin === "null") return true; // sandboxed iframe / file:// page
     try {
       const o = new URL(origin);
-      if (hostOnly(o.host) !== hostOnly(headers.host)) return true;
+      if (o.host.toLowerCase() !== normalizedHostPort(headers.host, o.protocol)) return true;
     } catch (_) {
       return true;
     }

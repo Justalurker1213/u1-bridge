@@ -1,22 +1,36 @@
 "use strict";
 /**
  * The Device tab's WebSocket: each client gets its own connection to Moonraker
- * (or the upstream Bridge) and messages are passed through both ways. Same
- * Host/Origin policy as HTTP: a page on another site must not be able to open
- * this socket and send printer.gcode.script.
+ * and messages are passed through both ways. Same Host/Origin policy as HTTP:
+ * a page on another origin must not be able to open this socket and send
+ * printer.gcode.script.
  */
 const { WebSocket, WebSocketServer } = require("ws");
 const { wsVerifyClient } = require("../security");
 const { log } = require("./log");
-const { printerConfig, hasUpstreamTarget, getWsUrl } = require("./config");
+const { printerConfig, hasUpstreamTarget, getWsUrl, moonrakerHeaders } = require("./config");
 const { bridgeWsClients } = require("./events");
 
-function handleWsConnection(ws) {
-  bridgeWsClients.add(ws);
-  log("DEBUG", `WS client connected, total=${bridgeWsClients.size}`);
+/** Close codes RFC 6455 allows in a Close frame (1005/1006/1015 throw RangeError in ws). */
+function isSendableCloseCode(code) {
+  return Number.isInteger(code) &&
+    ((code >= 1000 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006) ||
+      (code >= 3000 && code <= 4999));
+}
 
+function safeWsClose(ws, code, reason) {
+  if (ws.readyState !== WebSocket.OPEN && ws.readyState !== WebSocket.CONNECTING) return;
+  try {
+    if (isSendableCloseCode(code)) ws.close(code, reason || "");
+    else ws.close();
+  } catch (_) {
+    try { ws.terminate(); } catch (_) {}
+  }
+}
+
+function handleWsConnection(ws) {
   if (!hasUpstreamTarget()) {
-    ws.close(4001, "no_printer_configured");
+    safeWsClose(ws, 4001, "no_printer_configured");
     return;
   }
 
@@ -25,19 +39,17 @@ function handleWsConnection(ws) {
   const pendingMsgs = [];
 
   try {
-    moonrakerWs = new WebSocket(moonrakerUrl);
+    moonrakerWs = new WebSocket(moonrakerUrl, { headers: moonrakerHeaders() });
   } catch (e) {
     log("ERROR", `WS connect to Moonraker failed: ${e.message}`);
-    ws.close(4002, e.message);
+    safeWsClose(ws, 4002, e.message);
     return;
   }
 
-  // v5.47.0: keepalive ping — idle WebSocket/TCP paths through Tailscale or
-  // NAT middleboxes get dropped after minutes of silence; the next device-
-  // panel update then stalls until the client reconnects. A 30s protocol
-  // ping keeps the hop (Bridge A→B or B→Moonraker) permanently warm.
-  // BambuStudio's own WebView WebSocket cannot send pings, but its hop to
-  // this Bridge is localhost, which has no NAT problem.
+  bridgeWsClients.add(ws);
+  log("DEBUG", `WS client connected, total=${bridgeWsClients.size}`);
+
+  // Keepalive ping prevents idle WebSocket/TCP disconnects
   const wsPingTimer = setInterval(() => {
     if (moonrakerWs.readyState === WebSocket.OPEN) {
       try { moonrakerWs.ping(); } catch (_) { /* socket dying; close handler cleans up */ }
@@ -85,25 +97,30 @@ function handleWsConnection(ws) {
 
   moonrakerWs.on("close", (code, reason) => {
     log("WARN", `WS Moonraker closed: code=${code} reason=${reason || ""}`);
-    if (ws.readyState === WebSocket.OPEN) ws.close(code, reason || "");
+    safeWsClose(ws, code, reason);
   });
 
   moonrakerWs.on("error", (err) => {
     log("ERROR", `WS Moonraker error: ${err.message}`);
-    if (ws.readyState === WebSocket.OPEN) ws.close(4003, "moonraker_ws_error");
+    safeWsClose(ws, 4003, "moonraker_ws_error");
   });
 
   ws.on("close", () => {
+    stopPing();
     bridgeWsClients.delete(ws);
     log("DEBUG", `WS client disconnected, total=${bridgeWsClients.size}`);
     if (moonrakerWs.readyState === WebSocket.OPEN || moonrakerWs.readyState === WebSocket.CONNECTING) {
-      moonrakerWs.close();
+      try { moonrakerWs.close(); } catch (_) {}
     }
   });
 
   ws.on("error", (err) => {
+    stopPing();
     log("ERROR", `WS client error: ${err.message}`);
     bridgeWsClients.delete(ws);
+    if (moonrakerWs.readyState === WebSocket.OPEN || moonrakerWs.readyState === WebSocket.CONNECTING) {
+      try { moonrakerWs.close(); } catch (_) {}
+    }
   });
 }
 
@@ -115,4 +132,4 @@ function attachWebSocket(server) {
   return wss;
 }
 
-module.exports = { attachWebSocket };
+module.exports = { attachWebSocket, isSendableCloseCode };

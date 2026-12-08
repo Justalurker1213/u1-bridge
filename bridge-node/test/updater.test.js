@@ -79,15 +79,21 @@ test("extractZip writes files, keeps the executable bit and refuses paths outsid
     assert.throws(() => extractZip(makeZip([[bad, "x"]]), tmp()), /unsafe path/, bad);
   }
   assert.throws(() => extractZip(Buffer.from("not a zip at all, definitely not"), tmp()), /not a ZIP/);
+  // Truncated/corrupt local header offset must throw a clean corrupt ZIP error
+  const badLoc = makeZip([["a.txt", "hello"]]);
+  const eocd = badLoc.length - 22;
+  const cen = badLoc.readUInt32LE(eocd + 16);
+  badLoc.writeUInt32LE(999999, cen + 42);
+  assert.throws(() => extractZip(badLoc, tmp()), /corrupt ZIP entry/);
 });
 
 // ── Updater flow with a fake GitHub ──
 
-function fakeGitHub(zip, { version = "5.54.0", digest } = {}) {
+function fakeGitHub(zip, { version = "5.54.0", digest, noDigest = false } = {}) {
   const sha = crypto.createHash("sha256").update(zip).digest("hex");
   const rel = release(`v${version}`, version);
   rel.assets[0].size = zip.length;
-  rel.assets[0].digest = `sha256:${digest || sha}`;
+  rel.assets[0].digest = noDigest ? "" : `sha256:${digest || sha}`;
   const calls = [];
   const fetch = async (url) => {
     calls.push(url);
@@ -158,9 +164,10 @@ test("start downloads, verifies, unpacks and hands the new package's helper to l
   assert.strictEqual(u.busy(), false, "a failed helper allows another attempt");
 });
 
-test("a checksum mismatch or wrong package version fails without launching", async () => {
+test("a checksum mismatch, missing digest or wrong package version fails without launching", async () => {
   for (const [zip, opts, expect] of [
     [pkgZip("5.54.0"), { digest: "b".repeat(64) }, /checksum/],
+    [pkgZip("5.54.0"), { noDigest: true }, /no SHA-256 digest/],
     [pkgZip("5.54.0", "5.53.0"), {}, /expected v5\.54\.0/],
   ]) {
     const gh = fakeGitHub(zip, opts);

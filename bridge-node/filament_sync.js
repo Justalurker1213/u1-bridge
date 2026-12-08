@@ -197,6 +197,7 @@ class FilamentSync {
     this.pending = null;      // plan waiting for BambuStudio to close
     this.lastApplied = null;  // { at, plan, files }
     this.timer = null;
+    this._applying = false;
   }
 
   async request(plan) {
@@ -233,16 +234,23 @@ class FilamentSync {
   _watch() {
     if (this.timer) return;
     this.timer = setInterval(async () => {
+      if (this._applying) return;
       if (!this.pending) return this.cancel();
-      if (await isBambuRunning()) return;
-      // Give BambuStudio a moment to finish writing its own config on exit.
-      await new Promise((r) => setTimeout(r, 3000));
+      this._applying = true;
       try {
-        this._apply(this.pending);
-      } catch (e) {
-        this.log("ERROR", `Filament sync failed: ${e.message}`);
+        if (await isBambuRunning()) return;
+        // Give BambuStudio a moment to finish writing its own config on exit.
+        await new Promise((r) => setTimeout(r, 3000));
+        if (!this.pending) return;
+        try {
+          this._apply(this.pending);
+        } catch (e) {
+          this.log("ERROR", `Filament sync failed: ${e.message}`);
+        }
+        this.cancel();
+      } finally {
+        this._applying = false;
       }
-      this.cancel();
     }, 4000);
     if (this.timer.unref) this.timer.unref();
   }

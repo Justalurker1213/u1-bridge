@@ -18,6 +18,7 @@ if(regs.length>0)console.log('[Bridge] Unregistered '+regs.length+' Service Work
 var INIT_DATA=null;
 function onInitData(d){
 INIT_DATA=d;
+if(!d||!d.result||!d.result.status)return;
 for(var k in d.result.status){if(D[k])Object.assign(D[k],d.result.status[k]);}
 loadFilamentInfo();
 upd({});

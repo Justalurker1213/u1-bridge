@@ -14,7 +14,7 @@ Snapmaker U1 support for BambuStudio: profiles, a Node.js Bridge (`bridge-node/`
 
 ## Rules
 - The Device tab can't use fetch/XHR: JSONP via `bridgeGET`/`bridgePOST`, server replies with `sendJsonp()`. Relative URLs only.
-- Don't change endpoint paths or JSON shapes: the WebUI, a remote (cascade) Bridge and installed updaters depend on them.
+- Don't change endpoint paths or JSON shapes: the WebUI and installed updaters depend on them.
 - Escape everything put into HTML (`escHtml` / `escapeHtml`, colors through `hex6`). Validate anything that becomes G-code (`security.js`).
 - Settings changes and actions on the host computer go through `requireLocal()`.
 - `printerConfig` is one shared object: change its properties, never reassign it.

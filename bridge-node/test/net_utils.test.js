@@ -107,6 +107,11 @@ describe("isLocalRequest — reverse-proxy awareness (tailscale serve)", () => {
     assert.equal(isLocalRequest(mockReq("192.168.1.50")), false);
   });
 
+  it("loopback with Forwarded or X-Real-IP is remote", () => {
+    assert.equal(isLocalRequest(mockReq("127.0.0.1", { forwarded: "for=192.168.1.50" })), false);
+    assert.equal(isLocalRequest(mockReq("127.0.0.1", { "x-real-ip": "192.168.1.50" })), false);
+  });
+
   it("missing socket or request object is safely non-local", () => {
     assert.equal(isLocalRequest({ headers: {} }), false);
     assert.equal(isLocalRequest(null), false);

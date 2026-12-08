@@ -1,27 +1,24 @@
 "use strict";
-/** Connection settings, remote access, Tailscale, the JSONP proxy to the printer, opening links, restart, printer scan. */
+/** Connection settings, JSONP proxy to the printer, opening links, restart, printer scan. */
 const express = require("express");
 const { spawn } = require("child_process");
-const { isValidPrinterHost, normalizeUpstreamUrl } = require("../security");
-const { BRIDGE_VERSION, DEFAULT_PORT } = require("../lib/paths");
+const { isValidPrinterHost } = require("../security");
+const { BRIDGE_VERSION } = require("../lib/paths");
 const { log } = require("../lib/log");
 const { printerConfig, saveConfig, getBaseUrl, hasUpstreamTarget, moonrakerHeaders } = require("../lib/config");
-const { getTailscaleInfo } = require("../lib/tailscale");
 const { fetchWithTimeout } = require("../lib/printer");
 const { openPathExternally } = require("../lib/system");
 const { requireLocal, sendJsonp } = require("../lib/http");
 
 const router = express.Router();
 
-/** What the WebUI and a remote Bridge are told about this Bridge's connection (no API key). */
+/** What the WebUI is told about this Bridge's connection (no API key). */
 function connectionInfo() {
   return {
     version: BRIDGE_VERSION,
     printer_host: printerConfig.host,
     printer_port: printerConfig.port,
     has_apikey: !!printerConfig.apikey,
-    bind: printerConfig.bind || "127.0.0.1",
-    upstream: printerConfig.upstream || "",
   };
 }
 
@@ -29,100 +26,30 @@ router.get("/api/bridge/config", (req, res) => res.json(connectionInfo()));
 
 router.get("/api/bridge/config.js", (req, res) => sendJsonp(req, res, connectionInfo()));
 
-// Toggle remote access by changing the listen bind (v5.44.0).
-// bind: "127.0.0.1" (local only) | "tailnet" (Tailscale interface only,
-// recommended) | "0.0.0.0" (all interfaces). Requires a bridge restart.
-// Legacy `enabled` param is still accepted: 1 → tailnet, 0 → 127.0.0.1.
-router.get("/api/bridge/set_remote_access.js", (req, res) => {
-  if (!requireLocal(req, res, "Changing remote access")) return;
-  try {
-    let bind = req.query.bind;
-    if (!bind && req.query.enabled !== undefined) {
-      bind = (req.query.enabled === "1" || req.query.enabled === "true") ? "tailnet" : "127.0.0.1";
-    }
-    if (!["127.0.0.1", "tailnet", "0.0.0.0"].includes(bind)) {
-      throw new Error("bind must be 127.0.0.1, tailnet or 0.0.0.0");
-    }
-    const changed = bind !== (printerConfig.bind || "127.0.0.1");
-    printerConfig.bind = bind;
-    saveConfig();
-    log("INFO", `Remote access bind=${bind} — ${changed ? "restart bridge to apply" : "no change"}`);
-    sendJsonp(req, res, { ok: true, bind, needs_restart: changed });
-  } catch (e) {
-    sendJsonp(req, res, { ok: false, error: e.message });
-  }
-});
-
-// Tailscale status — reports the tailnet IP, MagicDNS name and the URL the
-// remote BambuStudio should use as print_host. 10s cached.
-router.get("/api/bridge/tailscale_status.js", async (req, res) => {
-  const info = await getTailscaleInfo();
-  const bind = printerConfig.bind || "127.0.0.1";
-  sendJsonp(req, res, {
-    installed: !!info,
-    online: info ? info.online : false,
-    ip: info ? info.ip : null,
-    dns_name: info ? info.dns_name : null,
-    remote_url: info ? `http://${info.ip}:${DEFAULT_PORT}` : null,
-    magicdns_url: info && info.dns_name ? `http://${info.dns_name}:${DEFAULT_PORT}` : null,
-    bind,
-    remote_access_ready: !!info && bind !== "127.0.0.1",
-  });
-});
-
-// Save connection config. Two targets (v5.46.0):
-//   target=upstream&url=https://...  → cascade: this Bridge forwards to a
-//                                     remote Bridge (two-bridge architecture)
-//   target=printer&host=..&port=..   → direct printer (default, legacy
-//                                     no-target calls behave the same)
+// Save printer connection config (host, port, optional apikey, optional clear_apikey=1).
 router.get("/api/bridge/save_config.js", (req, res) => {
-  // Remote: a changed printer address would receive the saved API key
+  // Local-only: a changed printer address would otherwise receive the saved API key
   if (!requireLocal(req, res, "Changing the connection")) return;
   try {
-    const target = req.query.target || (req.query.url ? "upstream" : "printer");
-    if (target === "upstream") {
-      const url = normalizeUpstreamUrl(req.query.url);
-      if (!url) throw new Error("Enter the remote Bridge address as http(s)://host[:port]");
-      printerConfig.upstream = url;
-      saveConfig();
-      log("INFO", `Connection target: upstream bridge ${url}`);
-      sendJsonp(req, res, { ok: true, upstream: url });
-      return;
-    }
-    const host = (req.query.host || "").trim();
+    const host = (typeof req.query.host === "string" ? req.query.host : "").trim();
     if (!host) throw new Error("host is required");
     if (!isValidPrinterHost(host)) throw new Error("Enter the printer's IP address or host name (no http:// or port)");
+    const hostChanged = printerConfig.host && printerConfig.host.toLowerCase() !== host.toLowerCase();
     printerConfig.host = host;
-    printerConfig.port = parseInt(req.query.port) || 80;
-    printerConfig.upstream = "";
-    if (req.query.apikey !== undefined && req.query.apikey !== "") {
+    printerConfig.port = parseInt(req.query.port, 10) || 80;
+    if (req.query.clear_apikey === "1") {
+      printerConfig.apikey = "";
+    } else if (typeof req.query.apikey === "string" && req.query.apikey !== "") {
       printerConfig.apikey = req.query.apikey;
+    } else if (hostChanged) {
+      // Never leak the previous printer's API key to a different host
+      printerConfig.apikey = "";
     }
     saveConfig();
     log("INFO", `Connection target: printer ${host}:${printerConfig.port}`);
     sendJsonp(req, res, { ok: true });
   } catch (e) {
     sendJsonp(req, res, { ok: false, error: e.message });
-  }
-});
-
-// Probe a remote Bridge before saving it: fetches /server/info through the
-// URL (the upstream Bridge proxies /server/* to its Moonraker), 5s timeout.
-router.get("/api/bridge/test_upstream.js", async (req, res) => {
-  const send = (obj) => sendJsonp(req, res, obj);
-  const url = (req.query.url || "").trim().replace(/\/+$/, "");
-  if (!url) return send({ ok: false, error: "url is required" });
-  if (!/^https?:\/\//i.test(url)) return send({ ok: false, error: "url must start with http:// or https://" });
-  try {
-    const r = await fetchWithTimeout(`${url}/server/info`, {}, 5000);
-    if (!r.ok) return send({ ok: false, error: `HTTP ${r.status}` });
-    const j = await r.json().catch(() => ({}));
-    const ver = j.result && j.result.moonraker_version ? ` (Moonraker ${j.result.moonraker_version})` : "";
-    log("INFO", `test_upstream OK: ${url}${ver}`);
-    return send({ ok: true, detail: `reachable${ver}` });
-  } catch (e) {
-    log("WARN", `test_upstream failed: ${url} — ${e.message}`);
-    return send({ ok: false, error: e.message });
   }
 });
 
@@ -170,10 +97,9 @@ router.get("/api/bridge/init-data.js", async (req, res) => {
 });
 
 router.get("/api/bridge/open_external.js", async (req, res) => {
-  // Remote viewers already opened the link in their own browser (window.open)
   if (!requireLocal(req, res, "Opening links on this computer")) return;
   const url = req.query.url;
-  if (!url || !/^https?:\/\//i.test(url)) {
+  if (typeof url !== "string" || !/^https?:\/\//i.test(url)) {
     sendJsonp(req, res, { error: "Invalid URL" });
     return;
   }

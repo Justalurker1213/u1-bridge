@@ -4,12 +4,13 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const spoolman = require("../spoolman");
+const { normalizeUpstreamUrl } = require("../security");
 const { WEB_DIR } = require("../lib/paths");
 const { log } = require("../lib/log");
 const { saveConfig } = require("../lib/config");
 const { spoolTracker } = require("../lib/spool_tracker");
 
-const { sendJsonp } = require("../lib/http");
+const { requireLocal, sendJsonp } = require("../lib/http");
 
 const router = express.Router();
 
@@ -26,12 +27,20 @@ router.get("/api/bridge/spoolman/status.js", (req, res) => {
 
 // ?url=&enabled=1&autoTrack=1&force=0 (each optional)
 router.get("/api/bridge/spoolman/config.js", (req, res) => {
+  if (!requireLocal(req, res, "Changing Spoolman settings")) return;
   const q = req.query;
   const cfg = spoolTracker.config();
   if (q.url !== undefined) {
-    const url = String(q.url).trim().replace(/\/+$/, "");
-    if (url && !/^https?:\/\//i.test(url)) return sendJsonp(req, res, { error: "URL must start with http:// or https://" });
-    cfg.url = url;
+    const raw = String(q.url).trim();
+    if (raw) {
+      const normalized = normalizeUpstreamUrl(raw);
+      if (!normalized) return sendJsonp(req, res, { error: "Enter the Spoolman URL as http(s)://host[:port]" });
+      if (cfg.url !== normalized) spoolTracker._spoolCache = null;
+      cfg.url = normalized;
+    } else {
+      cfg.url = "";
+      spoolTracker._spoolCache = null;
+    }
   }
   const flag = (v) => v === "1" || v === "true";
   if (q.enabled !== undefined) cfg.enabled = flag(q.enabled);
@@ -47,6 +56,7 @@ router.get("/api/bridge/spoolman/config.js", (req, res) => {
 
 // ?tool=0-15&spool_id=<id or empty to clear>
 router.get("/api/bridge/spoolman/assign.js", (req, res) => {
+  if (!requireLocal(req, res, "Assigning Spoolman spools")) return;
   const tool = Number(req.query.tool);
   if (!Number.isInteger(tool) || tool < 0 || tool > 15) return sendJsonp(req, res, { error: "tool must be 0-15" });
   const raw = req.query.spool_id;
@@ -73,8 +83,11 @@ router.get("/api/bridge/spoolman/spools.js", async (req, res) => {
 });
 
 router.get("/api/bridge/spoolman/test.js", async (req, res) => {
+  if (!requireLocal(req, res, "Testing Spoolman")) return;
   try {
-    const url = req.query.url ? String(req.query.url).trim() : spoolTracker.config().url;
+    const raw = req.query.url ? String(req.query.url).trim() : spoolTracker.config().url;
+    const url = normalizeUpstreamUrl(raw);
+    if (!url) throw new Error("Enter the Spoolman URL as http(s)://host[:port]");
     const info = await new spoolman.SpoolmanClient(url).info();
     sendJsonp(req, res, { ok: true, version: info && info.version });
   } catch (e) {
@@ -93,6 +106,7 @@ router.get("/api/bridge/spoolman/match.js", async (req, res) => {
 });
 
 router.get("/api/bridge/spoolman/clear_job.js", (req, res) => {
+  if (!requireLocal(req, res, "Clearing Spoolman job")) return;
   spoolTracker.state.job = null;
   spoolTracker._save();
   sendJsonp(req, res, spoolTracker.status());

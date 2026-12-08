@@ -24,7 +24,7 @@ router.all("/machine/{*path}", (req, res) => proxyToMoonraker(req, res, `/machin
 router.get("/webcam/{*path}", async (req, res) => {
   if (!hasUpstreamTarget()) return res.status(400).json({ error: "no_printer_configured" });
   const p = wcPath(req);
-  const qs = req.url.includes("?") ? `?${req.url.split("?")[1]}` : "";
+  const qs = req.url.includes("?") ? `?${req.url.split("?").slice(1).join("?")}` : "";
   const url = `${getBaseUrl()}/webcam/${p}${qs}`;
   try {
     const r = await fetchWithTimeout(url, { headers: moonrakerHeaders() }, 30000);

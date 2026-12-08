@@ -229,4 +229,52 @@ describe("SpoolmanTracker", () => {
     assert.equal(t.state.pendingReports.length, 0);
     assert.deepEqual(used, [{ id: 5, use_length: 13 }]);
   });
+
+  it("retries matching a filament swap after a transient Spoolman outage", async () => {
+    let listShouldFail = true;
+    const srv = http.createServer((req, res) => {
+      if (req.url.startsWith("/api/v1/spool")) {
+        if (listShouldFail) { res.statusCode = 503; return res.end("unavailable"); }
+        res.setHeader("Content-Type", "application/json");
+        return res.end(JSON.stringify([
+          { id: 31, remaining_weight: 500, filament: { material: "PETG", color_hex: "00FF00", name: "Green" } },
+        ]));
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    });
+    await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+    const url = `http://127.0.0.1:${srv.address().port}`;
+    try {
+      const cfg = { enabled: true, url, tools: { 0: 10 }, autoMatch: true };
+      const task = { filament_exist: [true, false, false, false], filament_type: ["PETG", "", "", ""], filament_color_rgba: ["00FF00FF", "", "", ""] };
+      const t = new SpoolmanTracker({
+        getConfig: () => cfg,
+        saveConfig: () => {},
+        stateFile: path.join(tmpDir, `swap-${Math.random()}.json`),
+        moonrakerFetch: (p) => {
+          if (p === "/server/files/config/snapmaker/print_task.json") {
+            return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(task) });
+          }
+          return Promise.reject(new Error(`unexpected ${p}`));
+        },
+        hasPrinter: () => true,
+        log: () => {},
+      });
+      t.state.loaded[0] = "PLA||#FFFFFF"; // previous filament before swap
+
+      // First attempt: Spoolman offline -> throws, must NOT lose the pending swap
+      await assert.rejects(() => t.syncFromPrinter());
+      assert.equal(t.state.loaded[0], "PLA||#FFFFFF");
+      assert.equal(cfg.tools[0], 10);
+
+      // Next poll: Spoolman recovers -> swap is detected and re-matched to spool #31
+      listShouldFail = false;
+      const r = await t.syncFromPrinter();
+      assert.equal(cfg.tools[0], 31);
+      assert.equal(r.changed.length, 1);
+    } finally {
+      srv.close();
+    }
+  });
 });
