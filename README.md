@@ -7,7 +7,7 @@ Snapmaker U1 support for BambuStudio: printer, process and filament profiles, pl
 > This project is based on the plugin originally developed with Solo by ByteDance, in cooperation with Zhipu AI's GLM-5.1 & GLM-5.2 models.
 
 > [!NOTE]
-> **Built by Claude.** U1 Bridge's code, tests and documentation are written by [Claude](https://claude.ai), Anthropic's AI model, under the maintainer's direction. See [About this project](#about-this-project).
+> **Built with AI (Claude & Antigravity).** U1 Bridge's code, tests and documentation are written by [Claude](https://claude.ai) (Anthropic) and Google Antigravity, under the maintainer's direction. See [About this project](#about-this-project).
 
 - [Install](#install) · [First print](#first-print) · [Updating](#updating) · [Spoolman](#spoolman-filament-tracking) · [Troubleshooting](#troubleshooting) · [Uninstall](#uninstall)
 - [Changelog](CHANGELOG.md) · [Developer guide](docs/DEVELOPMENT.md) · [Pitfalls log](traps.md)
@@ -172,7 +172,7 @@ Found a security problem? Please [open an issue](https://github.com/Justalurker1
 
 ## About this project
 
-U1 Bridge is built by Claude, Anthropic's AI model: the code, tests and documentation since the fork were written by Claude, with the maintainer choosing what to build, reviewing the changes and testing them on a real Snapmaker U1. The original project it's based on was itself AI-assisted (see the top of this page).
+U1 Bridge is built with [Claude](https://claude.ai) (Anthropic) and Google Antigravity: the code, tests and documentation since the fork were written by these AI coding assistants, with the maintainer choosing what to build, reviewing the changes and testing them on a real Snapmaker U1. The original project it's based on was itself AI-assisted (see the top of this page).
 
 Every change goes through automated tests before it's merged, but not everything can be tested automatically (a real printer, BambuStudio's built-in browser, the Windows installer). As with any open-source software, it comes with no warranty: keep an eye on your first prints after an update, and please [report problems](https://github.com/Justalurker1213/u1-bridge/issues).
 
