@@ -11,6 +11,7 @@ U1 Bridge versions started at 1.0.0 when the project moved to its own repository
 - About and the README now say that U1 Bridge is built by Claude, Anthropic's AI model, under the maintainer's direction.
 
 **Fixed & Hardened**
+- **Camera live view works again.** Since 5.53.0 the printer rejected the Bridge's "start camera" request, so the view showed one frozen picture (#173).
 - Security: tightened cross-origin checks (blocks `same-site` / other-port `localhost` origins and `Forwarded`/`X-Real-IP` proxy headers), added `requireLocal()` and URL validation to Spoolman and filament-sync routes, fixed inline `onclick` escaping in Updates, eliminated G-code interpolation in `doPrintSimple`, fixed unescaped paths in Linux installer `node -e` calls, added ZIP size bounds and mandatory SHA-256 verification in the updater, and stopped launching the Bridge/browser elevated on Windows after install/update.
 - Printer connection: clearing a saved API key now works from the Device tab settings modal, switching printer hosts clears the previous printer's API key, and Moonraker WebSocket connections now pass `X-API-Key`.
 - WebSocket & proxy: prevented `RangeError` on non-sendable WebSocket close codes (`1005`/`1006`/`1015`), fixed client Set leaks, fixed multipart body streaming and header stripping in the Moonraker proxy, and routed camera dynamic URLs through the Bridge.

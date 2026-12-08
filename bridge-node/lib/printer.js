@@ -51,7 +51,14 @@ function klipperMsg(e) {
   return m ? m[1] : raw;
 }
 
-let rpcSeq = 0;
+// Request ids are numbers: Snapmaker's camera.start_monitor passes the id on
+// as req_id and rejects anything but an int (traps.md #173). Milliseconds,
+// bumped when two calls land in the same one, so every id is still unique.
+let lastRpcId = 0;
+function nextRpcId() {
+  lastRpcId = Math.max(Date.now(), lastRpcId + 1);
+  return lastRpcId;
+}
 
 /**
  * One JSON-RPC call to Moonraker over a fresh WebSocket.
@@ -66,7 +73,7 @@ async function callMoonrakerJsonRpc(method, params = {}, timeoutMs = 10000) {
 
   return new Promise((resolve, reject) => {
     const wsUrl = getWsUrl();
-    const id = `bridge-${process.pid}-${Date.now()}-${++rpcSeq}`;
+    const id = nextRpcId();
     let settled = false;
     const moonrakerWs = new WebSocket(wsUrl, { headers: moonrakerHeaders() });
     const done = (fn, v) => {
@@ -104,4 +111,4 @@ async function callMoonrakerJsonRpc(method, params = {}, timeoutMs = 10000) {
   });
 }
 
-module.exports = { agentFor, fetchWithTimeout, moonrakerFetch, sendGcode, klipperMsg, callMoonrakerJsonRpc };
+module.exports = { agentFor, fetchWithTimeout, moonrakerFetch, sendGcode, klipperMsg, callMoonrakerJsonRpc, nextRpcId };
