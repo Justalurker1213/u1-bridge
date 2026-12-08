@@ -5,7 +5,6 @@ const fs = require("fs");
 const os = require("os");
 const net = require("net");
 const path = require("path");
-const fetch = require("node-fetch");
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -67,11 +66,10 @@ function sampleGcode() {
 
 /** Upload like BambuStudio's "Print" (multipart, print=true). */
 async function slicerUpload(base, filename, content, headers = {}) {
-  const FormData = require("form-data");
   const form = new FormData();
   form.append("print", "true");
-  form.append("file", Buffer.from(content), { filename });
-  const r = await fetch(`${base}/api/files/local`, { method: "POST", body: form, headers: { ...form.getHeaders(), ...headers } });
+  form.append("file", new Blob([content]), filename);
+  const r = await fetch(`${base}/api/files/local`, { method: "POST", body: form, headers });
   return { status: r.status, body: await r.json() };
 }
 

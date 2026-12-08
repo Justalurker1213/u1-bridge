@@ -90,8 +90,8 @@ router.get("/api/bridge/update_status.js", (req, res) => {
   sendJsonp(req, res, { current: BRIDGE_VERSION, update: updater.status(), lastResult: updater.result() });
 });
 
-// Installs software, so only from this computer (not over Tailscale/LAN or a
-// reverse proxy); the cross-site guard (security.js) already applies.
+// Installs software, so only from this computer (not via a reverse proxy);
+// the cross-site guard (security.js) already applies.
 router.get("/api/bridge/update_start.js", async (req, res) => {
   if (!isLocalRequest(req)) {
     return sendJsonp(req, res, { error: "Updates can only be started on the computer the Bridge runs on" });

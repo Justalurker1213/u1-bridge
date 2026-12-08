@@ -1,34 +1,14 @@
 "use strict";
-/** Talking to the printer (Moonraker): HTTP with keep-alive and timeouts, one-shot JSON-RPC over WebSocket, G-code. */
-const http = require("http");
-const https = require("https");
+/** Talking to the printer (Moonraker): HTTP with timeouts (built-in fetch), persistent JSON-RPC WebSocket, G-code. */
 const { WebSocket } = require("ws");
-const fetch = require("node-fetch");
 const { MOONRAKER_TIMEOUT } = require("./paths");
-const { getBaseUrl, getWsUrl, moonrakerHeaders } = require("./config");
+const { printerConfig, getBaseUrl, getWsUrl, hasUpstreamTarget, moonrakerHeaders } = require("./config");
 
-// ── Keep-alive connection pool (v5.47.0) ──
-// Without this, every proxied request opens a fresh TCP+TLS connection. Over
-// Tailscale (cross-WAN, 30-100ms RTT) each handshake costs 100-400ms, and the
-// BambuStudio device panel fires dozens of requests per refresh — the main
-// source of "laggy" cascade remote printing. Reusing connections removes the
-// handshake from every request after the first.
-const keepAliveAgent = new http.Agent({ keepAlive: true, keepAliveMsecs: 15000, maxSockets: 8 });
-const keepAliveAgentHttps = new https.Agent({ keepAlive: true, keepAliveMsecs: 15000, maxSockets: 8 });
-function agentFor(url) {
-  return String(url).startsWith("https") ? keepAliveAgentHttps : keepAliveAgent;
-}
-
-/**
- * fetch wrapper with AbortController-based timeout.
- * Replaces node-fetch v2's non-standard `timeout` option with the standard
- * Web API (AbortController + signal), which is compatible with node-fetch v2,
- * node-fetch v3, and Node.js built-in fetch. (traps.md #139)
- */
+/** fetch wrapper with AbortController-based timeout (traps.md #139). */
 function fetchWithTimeout(url, options = {}, timeoutMs = MOONRAKER_TIMEOUT) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(url, { agent: agentFor(url), ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
 }
 
 async function moonrakerFetch(urlPath, options = {}) {
@@ -60,55 +40,171 @@ function nextRpcId() {
   return lastRpcId;
 }
 
+// ── Persistent JSON-RPC WebSocket ────────────────────────────────────────────
+// Reuses one Moonraker WebSocket across RPC calls instead of opening a fresh
+// TCP+WS handshake for every command. Auto-reconnects on drop or printer switch.
+let rpcWs = null;
+let rpcUrl = "";
+let rpcApiKey = "";
+let rpcConnecting = null;
+let rpcPingTimer = null;
+const rpcPending = new Map(); // id -> { resolve, reject, timer }
+
+function rejectPending(err) {
+  for (const [id, entry] of rpcPending.entries()) {
+    rpcPending.delete(id);
+    clearTimeout(entry.timer);
+    entry.reject(err);
+  }
+}
+
+function stopRpcPing() {
+  if (rpcPingTimer) {
+    clearInterval(rpcPingTimer);
+    rpcPingTimer = null;
+  }
+}
+
+/** Close the shared RPC WebSocket (called on printer switch, shutdown, or tests). */
+function closeRpcSocket(reason = "WebSocket closed") {
+  stopRpcPing();
+  const ws = rpcWs;
+  rpcWs = null;
+  rpcUrl = "";
+  rpcApiKey = "";
+  rpcConnecting = null;
+  rejectPending(new Error(reason));
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    try { ws.close(); } catch (_) { try { ws.terminate(); } catch (_) {} }
+  }
+}
+
+function ensureRpcSocket() {
+  const wsUrl = getWsUrl();
+  const apiKey = printerConfig.apikey || "";
+  if (!wsUrl) return Promise.reject(new Error("No printer configured"));
+
+  if (rpcWs && rpcUrl === wsUrl && rpcApiKey === apiKey) {
+    if (rpcWs.readyState === WebSocket.OPEN) return Promise.resolve(rpcWs);
+    if (rpcWs.readyState === WebSocket.CONNECTING && rpcConnecting) return rpcConnecting;
+  }
+
+  closeRpcSocket("Reconnecting to printer");
+
+  const ws = new WebSocket(wsUrl, { headers: moonrakerHeaders() });
+  rpcWs = ws;
+  rpcUrl = wsUrl;
+  rpcApiKey = apiKey;
+
+  ws.on("message", (data) => {
+    let resp;
+    try { resp = JSON.parse(data.toString()); } catch (_) { return; }
+    if (!resp || resp.id === undefined || resp.id === null) return;
+    const entry = rpcPending.get(resp.id);
+    if (!entry) return;
+    rpcPending.delete(resp.id);
+    clearTimeout(entry.timer);
+    if (resp.error) {
+      const e = new Error(resp.error.message || "JSON-RPC error");
+      e.rpcError = resp.error;
+      entry.reject(e);
+    } else {
+      entry.resolve(resp.result);
+    }
+  });
+
+  const onDrop = (err) => {
+    if (rpcWs !== ws) return;
+    stopRpcPing();
+    rpcWs = null;
+    rpcUrl = "";
+    rpcApiKey = "";
+    rpcConnecting = null;
+    rejectPending(err || new Error("WebSocket closed before response"));
+  };
+
+  ws.on("close", () => onDrop(new Error("WebSocket closed before response")));
+  ws.on("error", (err) => onDrop(err));
+
+  rpcConnecting = new Promise((resolve, reject) => {
+    const onOpen = () => {
+      ws.off("error", onErr);
+      ws.off("close", onClose);
+      if (rpcWs !== ws) return reject(new Error("WebSocket superseded"));
+      rpcConnecting = null;
+      stopRpcPing();
+      rpcPingTimer = setInterval(() => {
+        if (rpcWs === ws && ws.readyState === WebSocket.OPEN) {
+          try { ws.ping(); } catch (_) {}
+        }
+      }, 30000);
+      rpcPingTimer.unref();
+      resolve(ws);
+    };
+    const onErr = (err) => {
+      ws.off("open", onOpen);
+      ws.off("close", onClose);
+      reject(err);
+    };
+    const onClose = () => {
+      ws.off("open", onOpen);
+      ws.off("error", onErr);
+      reject(new Error("WebSocket closed before open"));
+    };
+    ws.once("open", onOpen);
+    ws.once("error", onErr);
+    ws.once("close", onClose);
+  });
+  // Prevent unhandledRejection if no caller awaits an internal drop
+  rpcConnecting.catch(() => {});
+  return rpcConnecting;
+}
+
 /**
- * One JSON-RPC call to Moonraker over a fresh WebSocket.
- * Moonraker pushes notifications (status updates, gcode responses, proc stats)
- * on every connection, so only the message carrying our request id is the
- * reply. Resolving on the first message (pre-v5.53) meant errors from
- * SET_PRINT_EXTRUDER_MAP etc. were never seen (traps.md #168).
+ * Send a JSON-RPC call to Moonraker over the persistent WebSocket.
+ * Moonraker pushes notifications on the connection, so only the message
+ * carrying our numeric request id resolves our call (traps.md #168, #173).
  */
 async function callMoonrakerJsonRpc(method, params = {}, timeoutMs = 10000) {
-  const baseUrl = getBaseUrl();
-  if (!baseUrl) throw new Error("No printer configured");
+  if (!hasUpstreamTarget()) throw new Error("No printer configured");
 
-  return new Promise((resolve, reject) => {
-    const wsUrl = getWsUrl();
-    const id = nextRpcId();
-    let settled = false;
-    const moonrakerWs = new WebSocket(wsUrl, { headers: moonrakerHeaders() });
-    const done = (fn, v) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      try { moonrakerWs.close(); } catch (_) {}
-      fn(v);
-    };
-    const timeout = setTimeout(() => {
+  const deadline = Date.now() + timeoutMs;
+  const remaining = () => Math.max(1, deadline - Date.now());
+
+  const connectWithTimeout = () => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
       const e = new Error(`Moonraker didn't answer ${method} within ${Math.round(timeoutMs / 1000)}s`);
       e.code = "RPC_TIMEOUT";
-      done(reject, e);
-    }, timeoutMs);
+      reject(e);
+    }, remaining());
+    ensureRpcSocket().then(
+      (ws) => { clearTimeout(timer); resolve(ws); },
+      (err) => { clearTimeout(timer); reject(err); }
+    );
+  });
 
-    moonrakerWs.on("open", () => {
-      moonrakerWs.send(JSON.stringify({ jsonrpc: "2.0", method, params, id }));
-    });
+  let ws = await connectWithTimeout();
+  const id = nextRpcId();
+  const payload = JSON.stringify({ jsonrpc: "2.0", method, params, id });
 
-    moonrakerWs.on("message", (data) => {
-      let resp;
-      try { resp = JSON.parse(data.toString()); } catch (_) { return; }
-      if (!resp || resp.id !== id) return; // notification or someone else's reply
-      if (resp.error) {
-        const e = new Error(resp.error.message || "JSON-RPC error");
-        e.rpcError = resp.error;
-        done(reject, e);
-      } else {
-        done(resolve, resp.result);
-      }
-    });
+  // If an idle socket broke right as we wrote, reconnect once and send again.
+  try {
+    ws.send(payload);
+  } catch (_) {
+    closeRpcSocket("Stale RPC socket");
+    ws = await connectWithTimeout();
+    ws.send(payload);
+  }
 
-    moonrakerWs.on("error", (err) => done(reject, err));
-    moonrakerWs.on("close", () => done(reject, new Error("WebSocket closed before response")));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      rpcPending.delete(id);
+      const e = new Error(`Moonraker didn't answer ${method} within ${Math.round(timeoutMs / 1000)}s`);
+      e.code = "RPC_TIMEOUT";
+      reject(e);
+    }, remaining());
+    rpcPending.set(id, { resolve, reject, timer });
   });
 }
 
-module.exports = { agentFor, fetchWithTimeout, moonrakerFetch, sendGcode, klipperMsg, callMoonrakerJsonRpc, nextRpcId };
+module.exports = { fetchWithTimeout, moonrakerFetch, sendGcode, klipperMsg, callMoonrakerJsonRpc, nextRpcId, closeRpcSocket };

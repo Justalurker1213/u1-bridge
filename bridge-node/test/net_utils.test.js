@@ -78,12 +78,12 @@ describe("isLocalAddress — invalid input", () => {
   });
 });
 
-describe("isLocalRequest — reverse-proxy awareness (tailscale serve)", () => {
+describe("isLocalRequest — reverse-proxy awareness", () => {
   it("direct loopback request without proxy header is local", () => {
     assert.equal(isLocalRequest(mockReq("127.0.0.1")), true);
   });
 
-  it("loopback with X-Forwarded-For is remote (tailscale serve proxy)", () => {
+  it("loopback with X-Forwarded-For is remote (reverse proxy)", () => {
     assert.equal(isLocalRequest(mockReq("127.0.0.1", { "x-forwarded-for": "100.101.102.103" })), false);
   });
 

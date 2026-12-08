@@ -23,7 +23,6 @@
  */
 
 const fs = require("fs");
-const fetch = require("node-fetch");
 const { normalizeUpstreamUrl } = require("./security");
 
 const TERMINAL_STATES = new Set(["complete", "cancelled", "error"]);
@@ -105,15 +104,13 @@ function parseToolUsage(text) {
   return p.end();
 }
 
-/** Parse a readable stream (e.g. node-fetch response body). */
-function parseToolUsageStream(stream) {
-  return new Promise((resolve, reject) => {
-    const p = new ToolUsageParser();
-    stream.setEncoding && stream.setEncoding("utf-8");
-    stream.on("data", (d) => p.feed(typeof d === "string" ? d : d.toString("utf-8")));
-    stream.on("end", () => resolve(p.end()));
-    stream.on("error", reject);
-  });
+/** Parse a readable stream (Web ReadableStream from fetch or Node Readable). */
+async function parseToolUsageStream(stream) {
+  const p = new ToolUsageParser();
+  for await (const d of stream) {
+    p.feed(typeof d === "string" ? d : Buffer.from(d).toString("utf-8"));
+  }
+  return p.end();
 }
 
 /**
