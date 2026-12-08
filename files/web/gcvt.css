@@ -40,6 +40,8 @@
 .qa-msg.ai .qa-bubble{background:var(--bg);color:var(--text);border-bottom-left-radius:2px}
 .qa-bubble code{background:rgba(0,0,0,.08);padding:1px 4px;border-radius:3px;font-family:'Cascadia Code',Consolas,monospace;font-size:12px}
 .qa-bubble pre{background:rgba(0,0,0,.06);padding:8px 10px;border-radius:6px;overflow-x:auto;font-size:12px;margin:6px 0}
+html[data-theme="dark"] .qa-bubble code{background:rgba(255,255,255,.1)}
+html[data-theme="dark"] .qa-bubble pre{background:rgba(255,255,255,.07)}
 .qa-bubble pre code{background:none;padding:0}
 .qa-bubble strong{font-weight:700}
 .qa-bubble ul,.qa-bubble ol{padding-left:18px;margin:4px 0}

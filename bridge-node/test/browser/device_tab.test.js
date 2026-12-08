@@ -1,6 +1,6 @@
 "use strict";
 // Code inside page.evaluate() runs in the Device tab, where these exist:
-/* global document, switchTab, showPrinterConfig, closePrinterConfig */
+/* global document, window, switchTab, showPrinterConfig, closePrinterConfig */
 /**
  * Browser tests of the Device tab (real Chrome, real Bridge, fake printer).
  * Uses the installed Google Chrome (GitHub's runners have it); skipped where
@@ -9,16 +9,18 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
+const os = require("os");
+const path = require("path");
 const { startFakeMoonraker } = require("../e2e/fake-moonraker");
 const { startBridge, sampleGcode, slicerUpload } = require("../e2e/helpers");
 
 const CHROME = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium",
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"].find((p) => fs.existsSync(p));
 
-async function openDeviceTab(t) {
+async function openDeviceTab(t, env = {}) {
   const { chromium } = require("playwright-core");
   const printer = await startFakeMoonraker();
-  const bridge = await startBridge({ moonrakerPort: printer.port });
+  const bridge = await startBridge({ moonrakerPort: printer.port, env });
   const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-proxy-server"] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const errors = [];
@@ -63,5 +65,17 @@ test("slicer upload → Confirm Print maps used filaments → print starts", { s
     "SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=2 MAP_EXTRUDER=2",
     "SET_PRINT_USED_EXTRUDERS EXTRUDERS=0,2",
   ]);
+  assert.deepStrictEqual(errors, []);
+});
+
+test("Device tab renders dark mode when BambuStudio dark_color_mode is enabled", { skip: !CHROME && "no Chrome installed" }, async (t) => {
+  const bambuDir = fs.mkdtempSync(path.join(os.tmpdir(), "bambu-browser-dark-"));
+  fs.writeFileSync(path.join(bambuDir, "BambuStudio.conf"), JSON.stringify({ app: { dark_color_mode: "1" } }));
+  t.after(() => fs.rmSync(bambuDir, { recursive: true, force: true }));
+  const { page, errors } = await openDeviceTab(t, { BRIDGE_BAMBU_CONFIG_DIR: bambuDir });
+  const theme = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  const bg = await page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
+  assert.strictEqual(theme, "dark");
+  assert.strictEqual(bg, "rgb(24, 25, 28)");
   assert.deepStrictEqual(errors, []);
 });

@@ -201,3 +201,33 @@ test("the camera starts on the printer (U1 needs a numeric request id)", async (
   assert.strictEqual(frame.status, 200);
   assert.strictEqual(frame.headers.get("content-type"), "image/jpeg");
 });
+
+test("UI theme follows BambuStudio.conf dark_color_mode", async (t) => {
+  const fs = require("fs");
+  const os = require("os");
+  const path = require("path");
+  const bambuDir = fs.mkdtempSync(path.join(os.tmpdir(), "bambu-theme-"));
+  const confPath = path.join(bambuDir, "BambuStudio.conf");
+  fs.writeFileSync(confPath, JSON.stringify({ app: { dark_color_mode: "1" } }));
+  const printer = await startFakeMoonraker();
+  const bridge = await startBridge({ moonrakerPort: printer.port, env: { BRIDGE_BAMBU_CONFIG_DIR: bambuDir } });
+  t.after(async () => {
+    await bridge.stop();
+    await printer.close();
+    fs.rmSync(bambuDir, { recursive: true, force: true });
+  });
+
+  const cfgDark = await jsonp(bridge.base, "/api/bridge/config.js");
+  assert.strictEqual(cfgDark.theme, "dark");
+  const webuiDark = await (await fetch(`${bridge.base}/`)).text();
+  assert.match(webuiDark, /<html[^>]*data-theme="dark"/);
+  const spoolsDark = await (await fetch(`${bridge.base}/spoolman`)).text();
+  assert.match(spoolsDark, /<html[^>]*data-theme="dark"/);
+
+  // Toggling dark_color_mode to "0" takes effect immediately
+  fs.writeFileSync(confPath, JSON.stringify({ app: { dark_color_mode: "0" } }));
+  const cfgLight = await jsonp(bridge.base, "/api/bridge/config.js");
+  assert.strictEqual(cfgLight.theme, "light");
+  const webuiLight = await (await fetch(`${bridge.base}/`)).text();
+  assert.match(webuiLight, /<html[^>]*data-theme="light"/);
+});

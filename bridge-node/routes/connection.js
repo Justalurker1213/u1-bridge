@@ -20,6 +20,7 @@ const {
 const { fetchWithTimeout, closeRpcSocket } = require("../lib/printer");
 const { closeAllClientSockets } = require("../lib/websocket");
 const { clearPrinterSession } = require("../lib/print_jobs");
+const { readBambuTheme } = require("../filament_sync");
 const { openPathExternally } = require("../lib/system");
 const { requireLocal, sendJsonp } = require("../lib/http");
 
@@ -41,6 +42,7 @@ function connectionInfo() {
     active_printer_id: printerConfig.activePrinterId || "",
     printers: listPrinters(),
     has_apikey: !!printerConfig.apikey,
+    theme: readBambuTheme(),
   };
 }
 
