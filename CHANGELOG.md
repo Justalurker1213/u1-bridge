@@ -4,6 +4,9 @@ U1 Bridge versions started at 1.0.0 when the project moved to its own repository
 
 ## Unreleased
 
+**Changed**
+- **Use Spoolman temperatures sets only the nozzle.** The bed temperature now always follows the build plate picked in Confirm Print (the slicer's filament setting for that plate) instead of the spool's bed temp in Spoolman.
+
 **Added**
 - **Automatic dark mode following BambuStudio.** The Device tab, Convert tab, and Spools page now read `app.dark_color_mode` from `BambuStudio.conf` and match BambuStudio's dark theme automatically (with zero white flash on load and live sync when returning to the tab).
 

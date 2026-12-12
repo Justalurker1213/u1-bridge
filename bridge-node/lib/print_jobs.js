@@ -201,7 +201,7 @@ async function uploadGcodeToPrinter(printerPath, buf, onProgress) {
 
 /**
  * Rewrite a G-code file on the printer before it starts: build plate (plate.js)
- * and/or the Spoolman temperatures of the spools it's mapped to
+ * and/or the Spoolman nozzle temperatures of the spools it's mapped to
  * (filament_temps.js). One download, one upload.
  */
 async function rewritePrintGcode(printerPath, { plateId = "", mapTable = [], useSpoolTemps = false } = {}, onProgress) {
@@ -233,13 +233,8 @@ async function rewritePrintGcode(printerPath, { plateId = "", mapTable = [], use
     for (const a of nz.applied) {
       log("INFO", `Spoolman temps: filament ${a.tool + 1} nozzle ${a.from}°C → ${a.to}°C (first layer ${a.firstFrom} → ${a.firstTo}) from spool #${o.nozzle[a.tool].spoolId}`);
     }
-    if (o.bed) {
-      const bd = filamentTemps.applyBedTemp(text, o.bed.tool, o.bed.temp);
-      if (bd.changed) {
-        text = bd.content;
-        log("INFO", `Spoolman temps: bed ${bd.from}°C → ${bd.to}°C (first layer ${bd.firstFrom} → ${bd.firstTo}) from spool #${o.bed.spoolId}`);
-      }
-    }
+    // Bed temperature isn't taken from Spoolman: it follows the build plate
+    // picked in Confirm Print (plate.applyPlate above, or the slicer's value).
   }
   if (text !== original) await uploadGcodeToPrinter(printerPath, Buffer.from(text, "utf-8"), report("upload"));
 }

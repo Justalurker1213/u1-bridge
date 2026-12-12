@@ -127,7 +127,7 @@ The U1's stock firmware can't run Moonraker's own Spoolman support, so the Bridg
 - Prints started from the printer's screen or the Snapmaker app are tracked too (option **Also track prints started from the printer screen or Snapmaker app**), assuming no remapping.
 - If Spoolman can't be reached, reports are queued and retried. If your printer's Moonraker has its own Spoolman support (custom firmware), the Bridge doesn't report, so nothing is counted twice.
 
-**Use Spoolman temperatures** (in Confirm Print, on by default): each mapped spool's **Extruder temp** and **Bed temp** from Spoolman replace the slicer's, keeping the slicer's first-layer offset (preset 220 / first layer 225 with a 210 °C spool → 210 / 215). Spools without temperatures keep the slicer's values. If Spoolman can't be reached the print doesn't start; untick the option to use the slicer's temperatures.
+**Use Spoolman temperatures** (in Confirm Print, on by default): each mapped spool's **Extruder temp** from Spoolman replaces the slicer's nozzle temperature, keeping the slicer's first-layer offset (preset 220 / first layer 225 with a 210 °C spool → 210 / 215). The bed temperature isn't taken from Spoolman: it comes from the slicer's filament settings for the **Build plate** you pick. Spools without temperatures keep the slicer's values. If Spoolman can't be reached the print doesn't start; untick the option to use the slicer's temperatures.
 
 ---
 
