@@ -92,7 +92,6 @@ var st=sm.tools&&sm.tools[phys];
 if(!st)return t('spool_no_spool').replace('{n}',phys+1);
 if(!st.nozzle)return t('spool_no_temp').replace('{name}',st.name||('#'+st.spoolId));
 var txt=t('spool_temp').replace('{t}',st.nozzle);
-if(st.bed)txt+=' \u00B7 '+t('spool_bed').replace('{t}',st.bed);
 var u=(printPlan.used||[]).filter(function(x){return x.tool===row;})[0];
 if(u&&u.nozzle&&u.nozzle!==st.nozzle)txt+=' ('+t('spool_slicer').replace('{t}',u.nozzle)+')';
 return txt;
