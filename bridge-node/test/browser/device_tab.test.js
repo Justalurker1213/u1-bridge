@@ -79,3 +79,25 @@ test("Device tab renders dark mode when BambuStudio dark_color_mode is enabled",
   assert.strictEqual(bg, "rgb(24, 25, 28)");
   assert.deepStrictEqual(errors, []);
 });
+
+test("the top-bar theme toggle switches light/dark and is kept after a reload", { skip: !CHROME && "no Chrome installed" }, async (t) => {
+  const bambuDir = fs.mkdtempSync(path.join(os.tmpdir(), "bambu-browser-toggle-"));
+  fs.writeFileSync(path.join(bambuDir, "BambuStudio.conf"), JSON.stringify({ app: { dark_color_mode: "0" } }));
+  t.after(() => fs.rmSync(bambuDir, { recursive: true, force: true }));
+  const { page, errors } = await openDeviceTab(t, { BRIDGE_BAMBU_CONFIG_DIR: bambuDir });
+  const theme = () => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  await page.waitForSelector("#themeBtn svg");
+  assert.strictEqual(await theme(), "light");
+  assert.strictEqual(await page.getAttribute("#themeBtn", "title"), "Switch to dark mode");
+
+  await page.click("#themeBtn");
+  assert.strictEqual(await theme(), "dark");
+  assert.strictEqual(await page.getAttribute("#themeBtn", "title"), "Switch to light mode");
+  await page.waitForTimeout(500); // let the Bridge save it
+  await page.reload({ waitUntil: "domcontentloaded" });
+  assert.strictEqual(await theme(), "dark");
+
+  await page.click("#themeBtn");
+  assert.strictEqual(await theme(), "light");
+  assert.deepStrictEqual(errors, []);
+});

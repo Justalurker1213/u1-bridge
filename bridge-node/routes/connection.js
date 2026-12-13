@@ -20,7 +20,7 @@ const {
 const { fetchWithTimeout, closeRpcSocket } = require("../lib/printer");
 const { closeAllClientSockets } = require("../lib/websocket");
 const { clearPrinterSession } = require("../lib/print_jobs");
-const { readBambuTheme } = require("../filament_sync");
+const { currentTheme, themePref, setThemePref } = require("../lib/theme");
 const { openPathExternally } = require("../lib/system");
 const { requireLocal, sendJsonp } = require("../lib/http");
 
@@ -42,13 +42,25 @@ function connectionInfo() {
     active_printer_id: printerConfig.activePrinterId || "",
     printers: listPrinters(),
     has_apikey: !!printerConfig.apikey,
-    theme: readBambuTheme(),
+    theme: currentTheme(),
+    theme_pref: themePref(),
   };
 }
 
 router.get("/api/bridge/config", (req, res) => res.json(connectionInfo()));
 
 router.get("/api/bridge/config.js", (req, res) => sendJsonp(req, res, connectionInfo()));
+
+// Light/dark toggle in the top bar: theme=dark|light|auto (auto follows BambuStudio).
+router.get("/api/bridge/set_theme.js", (req, res) => {
+  if (!requireLocal(req, res, "Changing the theme")) return;
+  try {
+    const pref = setThemePref(String(req.query.theme || ""));
+    sendJsonp(req, res, { ok: true, theme: currentTheme(), theme_pref: pref });
+  } catch (e) {
+    sendJsonp(req, res, { error: e.message });
+  }
+});
 
 // Save printer connection config (host, port, optional name/id/apikey/clear_apikey/new_printer).
 router.get("/api/bridge/save_config.js", (req, res) => {
