@@ -2,7 +2,7 @@
 
 U1 Bridge versions started at 1.0.0 when the project moved to its own repository. Entries before that (5.x and earlier) are from the original project by VitasGuo and the fork it grew out of. Pitfall numbers (#…) refer to [traps.md](traps.md).
 
-## Unreleased
+## 1.4.0
 
 **Changed**
 - **Use Spoolman temperatures sets only the nozzle.** The bed temperature now always follows the build plate picked in Confirm Print (the slicer's filament setting for that plate) instead of the spool's bed temp in Spoolman.
