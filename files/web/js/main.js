@@ -19,6 +19,7 @@ $('devVer').textContent='v'+d.version;
 });
 
 applyStrings();
+updateThemeBtn();
 connect();
 
 // Re-check BambuStudio dark mode when returning to the Device tab (throttled)

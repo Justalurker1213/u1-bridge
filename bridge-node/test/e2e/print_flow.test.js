@@ -231,3 +231,37 @@ test("UI theme follows BambuStudio.conf dark_color_mode", async (t) => {
   const webuiLight = await (await fetch(`${bridge.base}/`)).text();
   assert.match(webuiLight, /<html[^>]*data-theme="light"/);
 });
+
+test("the top-bar theme toggle is saved and overrides BambuStudio until it matches again", async (t) => {
+  const fs = require("fs");
+  const os = require("os");
+  const path = require("path");
+  const bambuDir = fs.mkdtempSync(path.join(os.tmpdir(), "bambu-theme-pref-"));
+  fs.writeFileSync(path.join(bambuDir, "BambuStudio.conf"), JSON.stringify({ app: { dark_color_mode: "0" } }));
+  const printer = await startFakeMoonraker();
+  const bridge = await startBridge({ moonrakerPort: printer.port, env: { BRIDGE_BAMBU_CONFIG_DIR: bambuDir } });
+  t.after(async () => {
+    await bridge.stop();
+    await printer.close();
+    fs.rmSync(bambuDir, { recursive: true, force: true });
+  });
+  const savedTheme = () => JSON.parse(fs.readFileSync(path.join(bridge.configDir, "bridge_config.json"), "utf8")).theme;
+
+  // BambuStudio is light; choosing dark overrides it, on every page.
+  const dark = await jsonp(bridge.base, "/api/bridge/set_theme.js?theme=dark");
+  assert.deepStrictEqual([dark.theme, dark.theme_pref], ["dark", "dark"]);
+  assert.strictEqual(savedTheme(), "dark");
+  assert.strictEqual((await jsonp(bridge.base, "/api/bridge/config.js")).theme, "dark");
+  assert.match(await (await fetch(`${bridge.base}/`)).text(), /<html[^>]*data-theme="dark"/);
+  assert.match(await (await fetch(`${bridge.base}/spoolman`)).text(), /<html[^>]*data-theme="dark"/);
+
+  // Choosing light (what BambuStudio uses) goes back to following BambuStudio.
+  const light = await jsonp(bridge.base, "/api/bridge/set_theme.js?theme=light");
+  assert.deepStrictEqual([light.theme, light.theme_pref], ["light", "auto"]);
+  assert.strictEqual(savedTheme(), "auto");
+  fs.writeFileSync(path.join(bambuDir, "BambuStudio.conf"), JSON.stringify({ app: { dark_color_mode: "1" } }));
+  assert.strictEqual((await jsonp(bridge.base, "/api/bridge/config.js")).theme, "dark");
+
+  const bad = await jsonp(bridge.base, "/api/bridge/set_theme.js?theme=purple");
+  assert.match(bad.error, /auto, dark or light/);
+});
