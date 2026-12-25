@@ -24,9 +24,10 @@ public static class StandIn {
         bool dialog = args.Length > 1 && args[1] == "dialog";
         var f = new Form { Text = "Untitled - BambuStudio", Width = 600, Height = 400, KeyPreview = true };
         Form queue = null;
+        // A posted WM_CLOSE (what the helper sends) isn't CloseReason.UserClosing
         Action make = () => {
             queue = new Form { Text = "Print host upload queue", Owner = f };
-            queue.FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; queue.Hide(); File.AppendAllText(log, "hidden\n"); } };
+            queue.FormClosing += (s, e) => { if (e.CloseReason != CloseReason.FormOwnerClosing) { e.Cancel = true; queue.Hide(); File.AppendAllText(log, "hidden\n"); } };
             var h = queue.Handle;
         };
         f.KeyDown += (s, e) => {

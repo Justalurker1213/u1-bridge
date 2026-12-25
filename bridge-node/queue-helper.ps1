@@ -112,18 +112,27 @@ public static class U1Queue {
 
 function Say([string]$Text) { [Console]::Out.WriteLine($Text); [Console]::Out.Flush() }
 
-# Waits for the queue window to appear, then closes it. False if it never did.
+# Waits for the queue window to open and closes it again.
+# Returns "closed", "open" (it opened but stayed) or "missing".
 function Close-QueueWindow([int]$Id) {
+    $found = $false
+    $lastClose = [DateTime]::MinValue
     $deadline = (Get-Date).AddSeconds(4)
     while ((Get-Date) -lt $deadline) {
         $queue = [U1Queue]::FindWindowOf($Id, $QueueTitle)
         if ($queue -ne [IntPtr]::Zero -and [U1Queue]::IsVisible($queue)) {
-            [U1Queue]::Close($queue)
-            return $true
+            $found = $true
+            if (((Get-Date) - $lastClose).TotalMilliseconds -ge 1000) {
+                [U1Queue]::Close($queue)
+                $lastClose = Get-Date
+            }
+        } elseif ($found) {
+            return "closed"
         }
         Start-Sleep -Milliseconds 30
     }
-    return ([U1Queue]::FindWindowOf($Id, $QueueTitle) -ne [IntPtr]::Zero)
+    if ($found) { return "open" }
+    return "missing"
 }
 
 $done = @{}       # process id -> finished with it
@@ -155,10 +164,14 @@ while (Get-Process -Id $ParentId -ErrorAction SilentlyContinue) {
 
         if (-not [U1Queue]::PressCtrlJ($main)) {
             Say "Windows didn't accept the key press (pid $id)"
-        } elseif (Close-QueueWindow $id) {
-            $done[$id] = $true
-            Say "opened and closed the upload queue window (pid $id)"
-            continue
+        } else {
+            $result = Close-QueueWindow $id
+            if ($result -ne "missing") {
+                $done[$id] = $true
+                if ($result -eq "closed") { Say "opened and closed the upload queue window (pid $id)" }
+                else { Say "opened the upload queue window but couldn't close it (pid $id)" }
+                continue
+            }
         }
         $attempts[$id] = 1 + [int]$attempts[$id]
         $notBefore[$id] = (Get-Date).AddSeconds(5 * $attempts[$id])
