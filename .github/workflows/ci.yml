@@ -74,7 +74,7 @@ jobs:
             foreach ($e in $errors) { Write-Host "::error file=$($_.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
           }
           # Scripts run by Windows PowerShell 5.1 without a BOM must stay ASCII
-          foreach ($f in @("bridge-node\update-helper.ps1", "bridge-node\watchdog.ps1", "bridge-node\test\windows\update-helper.test.ps1")) {
+          foreach ($f in @("bridge-node\update-helper.ps1", "bridge-node\watchdog.ps1", "bridge-node\queue-helper.ps1", "bridge-node\test\windows\update-helper.test.ps1", "bridge-node\test\windows\queue-helper.test.ps1")) {
             $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $f))
             if ($bytes | Where-Object { $_ -gt 127 }) { Write-Host "::error file=$f::non-ASCII characters"; $failed = $true }
           }
@@ -91,3 +91,6 @@ jobs:
       - name: Update helper (closes and reopens BambuStudio, no prompts)
         shell: powershell
         run: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File bridge-node\test\windows\update-helper.test.ps1
+      - name: Upload queue helper (presses Ctrl+J once in a stand-in app)
+        shell: powershell
+        run: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File bridge-node\test\windows\queue-helper.test.ps1

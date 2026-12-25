@@ -16,6 +16,7 @@ const { printerConfig, loadConfig, saveConfig, hasUpstreamTarget } = require("./
 const { closeRpcSocket } = require("./lib/printer");
 const { spoolTracker } = require("./lib/spool_tracker");
 const { attachWebSocket, closeAllClientSockets } = require("./lib/websocket");
+const { startQueueHelper, stopQueueHelper } = require("./lib/queue_helper");
 const updateRoutes = require("./routes/update");
 
 process.on("exit", () => closeLog());
@@ -127,6 +128,7 @@ function shutdown(signal, exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
   log("INFO", `Bridge shutting down (${signal})`);
+  try { stopQueueHelper(); } catch (_) {}
   try { spoolTracker.stop(); } catch (_) {}
   try { closeRpcSocket("Bridge shutting down"); } catch (_) {}
   try { closeAllClientSockets(1001, "bridge_shutdown"); } catch (_) {}
@@ -158,5 +160,6 @@ process.on("unhandledRejection", (reason) => {
 
 server.listen(DEFAULT_PORT, "127.0.0.1", async () => {
   log("INFO", `Server listening on http://127.0.0.1:${DEFAULT_PORT}`);
+  startQueueHelper();
   await autoDetectPrinter();
 });

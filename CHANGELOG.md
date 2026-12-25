@@ -2,6 +2,11 @@
 
 U1 Bridge versions started at 1.0.0 when the project moved to its own repository. Entries before that (5.x and earlier) are from the original project by VitasGuo and the fork it grew out of. Pitfall numbers (#…) refer to [traps.md](traps.md).
 
+## Unreleased
+
+**Fixed**
+- **The first print no longer freezes BambuStudio 02.09.02 on Windows.** You no longer need to press Ctrl+J yourself: the Bridge opens BambuStudio's upload queue window once per launch and closes it right away, so you may see it flash. It waits until BambuStudio is in front and you're not typing or clicking. To turn it off, set `"uploadQueueFix": false` in `bridge_config.json` and restart the Bridge (#174).
+
 ## 1.4.0
 
 **Changed**

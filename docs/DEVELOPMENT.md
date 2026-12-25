@@ -48,6 +48,7 @@ There is no separate pop-up window: confirmation is always in the Device tab.
 | `http.js` | `sendJsonp`, `requireLocal`, the streaming Moonraker proxy |
 | `websocket.js` | The Device tab's WebSocket, passed through to Moonraker (keep the frame type, traps.md #171) |
 | `events.js` | `notifyWebui(event, data)` to every open Device tab |
+| `queue_helper.js` | Windows: runs `queue-helper.ps1`, which works around BambuStudio 02.09.02 freezing on the first upload (traps.md #174) |
 | `spool_tracker.js`, `system.js` | The Spoolman tracker instance, opening URLs/folders |
 
 `routes/` has one file per area: `pages`, `connection`, `print`, `camera`, `debug`, `update`, `filament_sync`, `spoolman`, `gcode` (Convert tab), `moonraker` (everything else goes to the printer).
@@ -65,7 +66,7 @@ Plain scripts, no modules and no build step, loaded in this order by `webui.html
 - **Escape everything** put into HTML: `escHtml()` in the browser, `escapeHtml()` on the server. Colors go through `hex6()`.
 - **Settings and actions on this computer are local-only:** wrap them with `requireLocal()`. Printing and the Device tab stay available to remote devices.
 - **G-code sent to the printer is built from validated values only** (`security.js`).
-- **Windows PowerShell 5.1:** no `?.`, `??`, ternaries or other PowerShell 7 syntax. `update-helper.ps1` and `watchdog.ps1` must stay ASCII (5.1 reads BOM-less files as ANSI). `.bat` files are CRLF (the release script converts them).
+- **Windows PowerShell 5.1:** no `?.`, `??`, ternaries or other PowerShell 7 syntax. `update-helper.ps1`, `queue-helper.ps1` and `watchdog.ps1` must stay ASCII (5.1 reads BOM-less files as ANSI). `.bat` files are CRLF (the release script converts them).
 - **One printer config object:** never reassign `printerConfig`, change its properties.
 - Plain English in the UI; say what happens and what to do, not internal names.
 

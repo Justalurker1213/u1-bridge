@@ -19,6 +19,6 @@ Snapmaker U1 support for BambuStudio: profiles (`files/profiles/`), a Node.js Br
 - Settings changes and actions on the host computer go through `requireLocal()`.
 - `printerConfig` is one shared object: change its properties, never reassign it.
 - Device tab scripts are plain scripts sharing globals, loaded in order by `webui.html`; only `js/main.js` runs code at load.
-- PowerShell must run on Windows PowerShell 5.1 (no `?.`, `??`, ternaries); `update-helper.ps1` and `watchdog.ps1` stay ASCII; `.bat` files are CRLF.
+- PowerShell must run on Windows PowerShell 5.1 (no `?.`, `??`, ternaries); `update-helper.ps1`, `queue-helper.ps1` and `watchdog.ps1` stay ASCII; `.bat` files are CRLF.
 - English only, plain wording in the UI.
 - The release asset must be named `u1-bridge-v<version>.zip` (the updater looks for it). Version lives in `bridge-node/package.json` plus installer banners (`git grep` the old version).

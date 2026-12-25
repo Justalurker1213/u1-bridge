@@ -9,7 +9,7 @@ const fs = require("fs");
 
 const OUT_DIR = path.join(__dirname, "dist");
 const SRC_PKG = require("./package.json");
-const RUNTIME_SCRIPTS = ["start-bridge.sh", "update-helper.sh", "update-helper.ps1", "watchdog.ps1"];
+const RUNTIME_SCRIPTS = ["start-bridge.sh", "update-helper.sh", "update-helper.ps1", "queue-helper.ps1", "watchdog.ps1"];
 
 fs.rmSync(OUT_DIR, { recursive: true, force: true });
 fs.mkdirSync(OUT_DIR, { recursive: true });
