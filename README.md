@@ -141,6 +141,8 @@ The U1's stock firmware can't run Moonraker's own Spoolman support, so the Bridg
 
 **Clicking Print starts printing without Confirm Print, or nothing happens.** Check that the Bridge is running: open `http://127.0.0.1:13628` in a browser. Check that the printer's **print host** in BambuStudio is `http://127.0.0.1:13628` (the installer sets it). Look at `bridge.log` in the settings folder, or the **Debug** tab.
 
+**BambuStudio 02.09.02 freezes or crashes on the first print (Windows).** This is a BambuStudio bug. The Bridge works around it by briefly opening the upload queue window (Ctrl+J) once each time BambuStudio starts. If it still happens, press Ctrl+J yourself before printing and check `bridge.log` for "Upload queue helper". To turn the workaround off, set `"uploadQueueFix": false` in `bridge_config.json` and restart the Bridge.
+
 **The printer isn't found.** The Bridge looks for it on your network when it starts. If that fails, use the gear icon at the top of the Device tab to enter its IP address.
 
 **"Unrecognized gcode type" on the U1's touchscreen.** The U1's screen only starts files in OrcaSlicer's format. Printing from BambuStudio is unaffected. To start a BambuStudio file from the screen, convert it first in the Device tab's **Convert** tab.
