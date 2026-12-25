@@ -2,6 +2,11 @@
 
 U1 Bridge versions started at 1.0.0 when the project moved to its own repository. Entries before that (5.x and earlier) are from the original project by VitasGuo and the fork it grew out of. Pitfall numbers (#…) refer to [traps.md](traps.md).
 
+## Unreleased
+
+**Added**
+- **Light/dark toggle in the top bar**, next to the Wi-Fi icon. Your choice is saved and applies to the Device tab, Convert tab and Spools page. Picking the same theme BambuStudio uses goes back to following BambuStudio's Dark Mode.
+
 ## 1.4.0
 
 **Changed**

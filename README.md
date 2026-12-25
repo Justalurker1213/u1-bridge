@@ -90,6 +90,8 @@ Choosing **Upload** in BambuStudio only sends the file; start it later from the 
 | Spools | [Spoolman](#spoolman-filament-tracking) settings and the spool on each toolhead |
 | About | Version, [updates](#updating), tips |
 
+The pages follow BambuStudio's Dark Mode. The sun/moon button next to the Wi-Fi icon switches between light and dark; your choice is kept until you pick the theme BambuStudio uses again.
+
 ### Build plates
 
 BambuStudio only lets you choose the plate type for Bambu Lab printers; for others it always slices for Textured PEI. Confirm Print adds a **Build plate** choice with every plate your filaments support and the bed temperature for each. Pick another one and the Bridge rewrites the bed temperatures from the filament profile, adds the Z offset the U1 uses for the smooth (High Temp) PEI plate, and re-uploads the file before printing. Your last choice becomes the default.
