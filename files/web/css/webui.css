@@ -28,6 +28,8 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:'Segoe UI',system-u
 .topbar .dev-status::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--success)}
 .topbar .spacer{flex:1}
 .topbar .wifi-icon{color:var(--success)}
+.topbar-theme{background:none;border:1px solid var(--border);border-radius:6px;padding:4px 8px;cursor:pointer;color:var(--text2);display:flex;align-items:center;transition:all .15s}
+.topbar-theme:hover{border-color:var(--primary);color:var(--primary);background:rgba(33,150,243,.05)}
 .topbar-refresh{background:none;border:1px solid var(--border);border-radius:6px;padding:4px 8px;cursor:pointer;color:var(--text2);display:flex;align-items:center;transition:all .15s;margin-left:8px}
 .topbar-refresh:hover{border-color:var(--primary);color:var(--primary);background:rgba(33,150,243,.05)}
 .mode-toggle{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
