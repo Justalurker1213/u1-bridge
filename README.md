@@ -86,6 +86,7 @@ Choosing **Upload** in BambuStudio only sends the file; start it later from the 
 | Filament | What's loaded on each toolhead (click to edit type, brand and color for spools without RFID), **Sync to slicer** |
 | Console | Fluidd, for everything else Klipper can do |
 | Debug | The Bridge's recent log, with export |
+| Assistant | Check the model on your open plate, compare orientations and slices, make a filament profile (only on this computer) |
 | Convert | Make a BambuStudio file startable from the U1's touchscreen (see [Troubleshooting](#troubleshooting)) |
 | Spools | [Spoolman](#spoolman-filament-tracking) settings and the spool on each toolhead |
 | About | Version, [updates](#updating), tips |

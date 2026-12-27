@@ -10,10 +10,12 @@ function switchTab(tab){
   $('about-content').style.display=tab==='about'?'block':'none';
   $('gcvt-content').style.display=tab==='gcvt'?'block':'none';
   $('spools-content').style.display=tab==='spools'?'block':'none';
+  $('assistant-content').style.display=tab==='assistant'?'block':'none';
   if(tab==='spools'){var fr=$('spoolsFrame');if(!fr.src||fr.src.indexOf('/spoolman')<0)fr.src='/spoolman?embedded=1';}
   if(tab==='debug') loadDebugLogs();
   if(tab==='about'){$('aboutVer').textContent=$('devVer').textContent;$('updCur').textContent=$('aboutVer').textContent;checkUpdate(false);}
   if(tab==='gcvt') gcvtInit();
+  if(tab==='assistant') asOpen();
 }
 
 var camRpcId=null;

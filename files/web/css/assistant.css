@@ -1,0 +1,51 @@
+/* Assistant page (js/assistant.js). Buttons use the ai-btn and tbtn styles. */
+#assistant-content{width:100%;height:100%;overflow-y:auto}
+.as-page{max-width:1000px;margin:0 auto;font-size:14px;line-height:1.5}
+.as-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.as-card h3{font-size:16px;font-weight:600;margin-bottom:10px;overflow-wrap:anywhere}
+.as-card h4{font-size:14px;font-weight:600;margin:14px 0 6px}
+.as-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.as-row>label{width:90px;flex-shrink:0;color:var(--text2)}
+.as-row select{flex:1;min-width:0;max-width:420px}
+.as-card select,.as-form input{height:34px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:14px;background:var(--panel);color:var(--text)}
+.as-seg{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.as-seg button{border:none;background:var(--panel);color:var(--text2);padding:7px 14px;font-size:13px;cursor:pointer}
+.as-seg button+button{border-left:1px solid var(--border)}
+.as-seg button.active{background:var(--primary);color:#fff}
+.as-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.as-actions .ai-btn:disabled,.as-option .tbtn:disabled{opacity:.55;cursor:default}
+.as-note{color:var(--text2);font-size:13px}
+.as-actions+.as-note{margin-top:10px}
+.as-bad{color:var(--danger)}
+.as-good{color:var(--success)}
+.as-busy{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:1}
+.as-busy .spacer{flex:1}
+.as-spin{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:asSpin 1s linear infinite}
+@keyframes asSpin{to{transform:rotate(360deg)}}
+.as-cols{display:flex;gap:18px;align-items:flex-start}
+.as-pic{flex:0 0 44%}
+.as-pic img{width:100%;display:block;border-radius:8px;border:1px solid var(--border)}
+.as-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--text2)}
+.as-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.as-text{flex:1;min-width:0}
+.as-find{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-top:8px;color:var(--text)}
+.as-find.as-bad{border-color:var(--danger)}
+.as-find.as-warn,.as-card.as-warn{border-color:var(--warn)}
+.as-find small,.as-tick small{display:block;color:var(--text2);font-size:12px;overflow-wrap:anywhere}
+.as-tick{display:flex;gap:10px;align-items:flex-start;padding:5px 0;cursor:pointer}
+.as-tick input{margin-top:3px;width:16px;height:16px;flex-shrink:0}
+.as-table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}
+.as-table th{font-size:12px;font-weight:500;color:var(--text2);text-align:left}
+.as-table th,.as-table td{padding:7px 8px;border-bottom:1px solid var(--border)}
+.as-table .as-rownote td{font-size:12px;color:var(--text2);padding-top:0;border-bottom:none}
+.as-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-top:10px}
+.as-option{border:1px solid var(--border);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.as-option.active{border-color:var(--primary)}
+.as-option img{width:100%;border-radius:6px;margin-bottom:4px}
+.as-option .tbtn{margin-top:auto;padding:6px}
+.as-sliced{margin:4px 0 6px}
+.as-card summary{font-size:16px;font-weight:600;cursor:pointer}
+.as-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:12px}
+.as-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--text2);min-width:0}
+.as-form select,.as-form input{width:100%}
+@media (max-width:760px){.as-cols{flex-direction:column}.as-pic{flex:none;width:100%}}

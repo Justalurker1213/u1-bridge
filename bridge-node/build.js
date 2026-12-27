@@ -1,6 +1,6 @@
 "use strict";
 /**
- * Bundle server.js and setup-wizard.js with esbuild into dist/ so release ZIPs
+ * Bundle server.js, setup-wizard.js and assistant-worker.js with esbuild into dist/ so release ZIPs
  * run with zero `npm install` on user machines (offline-friendly & instant).
  */
 const { build } = require("esbuild");
@@ -18,6 +18,7 @@ build({
   entryPoints: [
     path.join(__dirname, "server.js"),
     path.join(__dirname, "setup-wizard.js"),
+    path.join(__dirname, "assistant-worker.js"),
   ],
   bundle: true,
   platform: "node",

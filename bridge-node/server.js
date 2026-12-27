@@ -68,6 +68,7 @@ app.use(require("./routes/camera"));
 app.use(require("./routes/filament_sync"));
 app.use(require("./routes/spoolman"));
 app.use(require("./routes/gcode"));
+app.use(require("./routes/assistant"));
 app.use(require("./routes/moonraker"));
 
 loadConfig();
