@@ -2,6 +2,18 @@
 
 U1 Bridge versions started at 1.0.0 when the project moved to its own repository. Entries before that (5.x and earlier) are from the original project by VitasGuo and the fork it grew out of. Pitfall numbers (#…) refer to [traps.md](traps.md).
 
+## Unreleased
+
+**Added**
+- **Assistant page in the Device tab.** It reads the plate you have open in BambuStudio, saved or not, and can:
+  - check a model for overhangs, thin walls, parts that start in mid-air and a weak grip on the bed, with suggested settings for a clean, strong or fast print;
+  - compare the four best ways to lay a model down, with pictures;
+  - slice the versions with your own BambuStudio and compare time, filament and support;
+  - open the version you picked as a new project in a second BambuStudio window. Your open project isn't changed;
+  - make a filament profile from an existing one.
+
+  It works offline, needs BambuStudio's Auto-Backup (on by default), and only answers on the computer the Bridge runs on (#175).
+
 ## 1.5.0
 
 **Added**

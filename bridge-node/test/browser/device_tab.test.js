@@ -13,6 +13,7 @@ const os = require("os");
 const path = require("path");
 const { startFakeMoonraker } = require("../e2e/fake-moonraker");
 const { startBridge, sampleGcode, slicerUpload } = require("../e2e/helpers");
+const { fakeStudio } = require("../e2e/fake-studio");
 
 const CHROME = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium",
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"].find((p) => fs.existsSync(p));
@@ -38,7 +39,7 @@ async function openDeviceTab(t, env = {}) {
 test("every tab and dialog opens without script errors", { skip: !CHROME && "no Chrome installed" }, async (t) => {
   const { page, errors } = await openDeviceTab(t);
   await page.waitForFunction(() => document.getElementById("connStatus").textContent === "Online", null, { timeout: 15000 });
-  for (const tab of ["debug", "gcvt", "spools", "about", "device"]) {
+  for (const tab of ["assistant", "debug", "gcvt", "spools", "about", "device"]) {
     await page.evaluate((x) => switchTab(x), tab);
     await page.waitForTimeout(300);
   }
@@ -99,5 +100,35 @@ test("the top-bar theme toggle switches light/dark and is kept after a reload", 
 
   await page.click("#themeBtn");
   assert.strictEqual(await theme(), "light");
+  assert.deepStrictEqual(errors, []);
+});
+
+test("Assistant: orientations, use one, untick a change, results go stale with the plate", { skip: !CHROME && "no Chrome installed" }, async (t) => {
+  const studio = fakeStudio();
+  t.after(() => studio.remove());
+  const { page, errors } = await openDeviceTab(t, studio.env);
+  await page.click('.nav-item[data-tab="assistant"]');
+  await page.waitForSelector("text=No model found");
+  const dir = studio.autosave();
+  await page.waitForSelector("#asObject", { timeout: 10000 });
+  assert.deepStrictEqual(await page.$$eval("#asObject option", (o) => o.map((x) => x.textContent)), ["bracket.stl", "second & <b>.stl"]);
+
+  await page.click("#asCheckBtn");
+  await page.waitForSelector("#asResults .as-tick");
+  assert.ok(await page.$eval("#asResults img", (i) => i.decode().then(() => i.naturalWidth > 100)));
+  assert.strictEqual(await page.locator("#asProjectBtn").count(), 1);
+  // Each click redraws the list
+  const ticked = page.locator("#asResults .as-tick input:checked");
+  while (await ticked.count()) await ticked.first().click();
+  assert.strictEqual(await page.locator("#asProjectBtn").count(), 0, "nothing to change, nothing to open");
+
+  await page.click("#asOrientBtn");
+  await page.waitForSelector("#asOrientations .as-option");
+  await page.click("#asOrientations .as-option button");
+  await page.waitForFunction(() => /turned/.test((document.querySelector("#asResults h3") || {}).textContent));
+  assert.strictEqual(await page.locator("#asProjectBtn").count(), 1);
+
+  fs.utimesSync(path.join(dir, ".3mf"), new Date(), new Date(Date.now() + 5000));
+  await page.waitForSelector("#asStale", { timeout: 10000 });
   assert.deepStrictEqual(errors, []);
 });

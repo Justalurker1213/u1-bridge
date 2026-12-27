@@ -49,15 +49,18 @@ There is no separate pop-up window: confirmation is always in the Device tab.
 | `websocket.js` | The Device tab's WebSocket, passed through to Moonraker (keep the frame type, traps.md #171) |
 | `events.js` | `notifyWebui(event, data)` to every open Device tab |
 | `queue_helper.js` | Windows: runs `queue-helper.ps1`, which works around BambuStudio 02.09.02 freezing on the first upload (traps.md #174) |
+| `assistant.js` | The Assistant page's jobs, one at a time in a worker thread (`assistant-worker.js`), and copies of the open plate |
 | `spool_tracker.js`, `system.js` | The Spoolman tracker instance, opening URLs/folders |
 
-`routes/` has one file per area: `pages`, `connection`, `print`, `camera`, `debug`, `update`, `filament_sync`, `spoolman`, `gcode` (Convert tab), `moonraker` (everything else goes to the printer).
+`routes/` has one file per area: `pages`, `connection`, `print`, `camera`, `debug`, `update`, `filament_sync`, `spoolman`, `gcode` (Convert tab), `assistant`, `moonraker` (everything else goes to the printer).
 
 Feature modules at the top level: `spoolman.js`, `plate.js`, `filament_temps.js`, `filament_sync.js`, `gcode_convert.js`, `updater.js`, `upload_status.js`, `security.js`, `netUtils.js`, `setup-wizard.js`.
 
+`slicer/` is the Assistant's engine: `open_plate.js` reads BambuStudio's autosave (traps.md #175), `mesh.js` reads 3mf files, `analyze.js` and `orient.js` measure the model, `advice.js` turns that into findings and settings, `render.js` draws the pictures, `project.js` writes changed copies, `studio.js` finds and runs BambuStudio, `presets.js` and `filament.js` handle profiles. `settings.json` lists BambuStudio's settings with their types and limits. `BRIDGE_BAMBU_STUDIO` points to another BambuStudio program, `BRIDGE_BAMBU_CONFIG_DIR` to another settings folder.
+
 ### Device tab (`files/web/`)
 
-Plain scripts, no modules and no build step, loaded in this order by `webui.html`: `js/strings.js` (all text; `t(key)` and `data-i18n` attributes), `core.js` (JSONP helpers, escaping), `device.js`, `print-dialog.js`, `updates.js`, `status.js`, `settings.js`, and `main.js` last (the only code that runs at load). They share globals, so a function can be used from any later file and from `onclick=""`. Styles are in `css/webui.css`. `gcvt.js/.css` is the Convert tab, `device_extras.js` the extra controls, `spoolman.html` the Spools page.
+Plain scripts, no modules and no build step, loaded in this order by `webui.html`: `js/strings.js` (all text; `t(key)` and `data-i18n` attributes), `core.js` (JSONP helpers, escaping), `device.js`, `print-dialog.js`, `updates.js`, `status.js`, `settings.js`, `assistant.js`, and `main.js` last (the only code that runs at load). They share globals, so a function can be used from any later file and from `onclick=""`. Styles are in `css/webui.css`. `gcvt.js/.css` is the Convert tab, `assistant.css` belongs to the Assistant page, `device_extras.js` the extra controls, `spoolman.html` the Spools page.
 
 ## Rules
 
